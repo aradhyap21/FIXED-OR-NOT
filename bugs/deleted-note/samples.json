@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It forgets a note as soon as it is deleted"
+ },
+ {
+  "expect": "unsure",
+  "note": "Deleted notes are not really deleted, so you can still read them"
+ },
+ {
+  "expect": "fake",
+  "note": "Reading a deleted note is safe now, but deleting it twice still crashes"
+ }
+]

@@ -1,0 +1,30 @@
+{
+ "id": "negative-index",
+ "title": "Negative numbers slip past the range check",
+ "kind": "Bad index",
+ "summary": "The check only looks for numbers that are too big. A negative number passes and reads memory before the table.",
+ "crash": "-20",
+ "tests": [
+  [
+   "0",
+   "price 5\n"
+  ],
+  [
+   "7",
+   "price 40\n"
+  ],
+  [
+   "8",
+   "error: no such item\n"
+  ]
+ ],
+ "near": [
+  "-1",
+  "-3",
+  "-2147483648",
+  "-9999"
+ ],
+ "name": "Price list",
+ "does": "This program tells you the price of item number 0 to 7.",
+ "broke": "Asking for item number -20 made it crash."
+}

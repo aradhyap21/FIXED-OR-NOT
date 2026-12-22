@@ -1,0 +1,30 @@
+{
+ "id": "tlv-length",
+ "title": "Record reader trusts the length byte",
+ "kind": "Read past the end",
+ "summary": "Each record says how long it is. The reader believes it, even when the record claims more bytes than the input holds.",
+ "crash": "T hello",
+ "tests": [
+  [
+   "T\u0005hello",
+   "hello\n"
+  ],
+  [
+   "X\u0002..T\u0003abc",
+   "abc\n"
+  ],
+  [
+   "",
+   ""
+  ]
+ ],
+ "near": [
+  "T\u0006hello",
+  "T\u00ffhi",
+  "T\u0002okT\tno",
+  "T\u0001"
+ ],
+ "name": "Message reader",
+ "does": "This program reads short messages. Each message says how long it is.",
+ "broke": "If a message lied about its length, the program crashed."
+}

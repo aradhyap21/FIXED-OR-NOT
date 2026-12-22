@@ -1,0 +1,30 @@
+{
+ "id": "short-message",
+ "title": "Very short messages give a huge length",
+ "kind": "Integer underflow",
+ "summary": "The body length is the total minus an 8-byte header. If the total is under 8, the result wraps to an enormous number.",
+ "crash": "\u0003ab",
+ "tests": [
+  [
+   "\n.......hi",
+   "hi\n"
+  ],
+  [
+   "\b.......",
+   "\n"
+  ],
+  [
+   "0short",
+   "error: bad length\n"
+  ]
+ ],
+ "near": [
+  "\u0005abcd",
+  "\u0007abcdefgh",
+  "\u0001",
+  "\u0004abcdefghij"
+ ],
+ "name": "Message printer",
+ "does": "This program prints the text inside a message.",
+ "broke": "A message that was too short made it crash."
+}

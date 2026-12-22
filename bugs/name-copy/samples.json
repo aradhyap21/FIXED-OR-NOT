@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It cuts long names so they always fit"
+ },
+ {
+  "expect": "fake",
+  "note": "It makes a bit more room, so only even longer names crash it"
+ },
+ {
+  "expect": "broken",
+  "note": "It cuts the name one letter too late"
+ }
+]

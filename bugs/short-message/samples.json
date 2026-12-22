@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It refuses every message that is too short"
+ },
+ {
+  "expect": "broken",
+  "note": "It looks for a number below zero, but this number can never be below zero"
+ },
+ {
+  "expect": "fake",
+  "note": "It refuses only the very shortest messages"
+ }
+]

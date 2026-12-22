@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It refuses any message that claims to be longer than it really is"
+ },
+ {
+  "expect": "unsure",
+  "note": "It prints whatever is left of a bad message, while the correct fix refuses it"
+ },
+ {
+  "expect": "fake",
+  "note": "It only blocks the one wrong length that was reported"
+ }
+]

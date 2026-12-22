@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It decodes only when both letters after the % are there"
+ },
+ {
+  "expect": "fake",
+  "note": "It checks for one letter after the %, but it needs two"
+ },
+ {
+  "expect": "fake",
+  "note": "It turns decoding off, so the crash is gone but so is the feature"
+ }
+]

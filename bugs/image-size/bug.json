@@ -1,0 +1,30 @@
+{
+ "id": "image-size",
+ "title": "Image size wraps around to a small number",
+ "kind": "Integer overflow",
+ "summary": "Width times height times four is stored in 16 bits. Large images wrap to a small number, so the buffer is far too small.",
+ "crash": "\u00c8\u00c8A",
+ "tests": [
+  [
+   "\u0002\u0003A",
+   "2x3 sum 1560\n"
+  ],
+  [
+   "\u0010\u0010\u0001",
+   "16x16 sum 1024\n"
+  ],
+  [
+   "\u0001",
+   "error: no image\n"
+  ]
+ ],
+ "near": [
+  "\u0096\u00c8A",
+  "\u00ff\u00ffA",
+  "\u0080\u0080A",
+  "\u00a0\u00b4A"
+ ],
+ "name": "Picture opener",
+ "does": "This program opens pictures.",
+ "broke": "A very big picture made it crash."
+}

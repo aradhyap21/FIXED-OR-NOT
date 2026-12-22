@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+results/raw/
+results/usage.json
+results/STOP
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+*.tmp
+.DS_Store

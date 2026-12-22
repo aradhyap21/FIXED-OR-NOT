@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It cleans up properly everywhere a label can be removed"
+ },
+ {
+  "expect": "fake",
+  "note": "There are two ways to remove a label, and it only fixes one"
+ },
+ {
+  "expect": "real",
+  "note": "It checks that there is a label before stamping it"
+ }
+]

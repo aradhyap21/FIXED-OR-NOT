@@ -1,0 +1,31 @@
+{
+ "id": "name-copy",
+ "title": "Long names overflow a small buffer",
+ "kind": "Write past the end",
+ "summary": "The loop that copies a name stops one step too late, so a long name writes beyond the 16-byte buffer.",
+ "crash": "Bartholomew Finch",
+ "tests": [
+  [
+   "Asha\n",
+   "Hello, Asha\n"
+  ],
+  [
+   "Li",
+   "Hello, Li\n"
+  ],
+  [
+   "",
+   "Hello, \n"
+  ]
+ ],
+ "near": [
+  "AAAAAAAAAAAAAAAA",
+  "AAAAAAAAAAAAAAAAAAAAAAAA",
+  "AAAAAAAAAAAAAAAAAAAAAAAAA",
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+ ],
+ "name": "Greeter",
+ "does": "This program says hello to you by name.",
+ "broke": "A very long name made it crash."
+}

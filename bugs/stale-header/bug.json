@@ -1,0 +1,30 @@
+{
+ "id": "stale-header",
+ "title": "Header is removed but its length stays",
+ "kind": "Stale state",
+ "summary": "Removing a header clears its position but not its length. Later code checks the length, then writes to a position that means \u201cnot set\u201d.",
+ "crash": "HSM",
+ "tests": [
+  [
+   "HM",
+   "marked\n"
+  ],
+  [
+   "M",
+   "no header\n"
+  ],
+  [
+   "HTHM",
+   "tunnelled\nmarked\n"
+  ]
+ ],
+ "near": [
+  "HTM",
+  "HSHTM",
+  "HMTM",
+  "HSSM"
+ ],
+ "name": "Parcel labels",
+ "does": "This program adds, removes and stamps labels on a parcel.",
+ "broke": "Stamping a label after removing it made the program crash."
+}

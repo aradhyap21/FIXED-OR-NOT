@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It now refuses numbers below zero"
+ },
+ {
+  "expect": "fake",
+  "note": "It drops the minus sign, which still crashes for the lowest possible number"
+ },
+ {
+  "expect": "real",
+  "note": "It treats numbers below zero as too big, so it refuses them"
+ }
+]

@@ -1,0 +1,13 @@
+# Guardrails for the NVIDIA key. Change these numbers, not the code.
+[limits]
+requests_per_minute = 30     # NVIDIA allows up to 40 for most models; this leaves room
+requests_per_day = 300       # retries count too
+max_retries = 4
+max_output_tokens = 16384    # reasoning models need room to think before they answer
+max_prompt_chars = 60000
+timeout_seconds = 300
+temperature = 0.6            # some variety, so three attempts are not three copies
+
+[models]
+# Tried by "pick-model". Names are matched to NVIDIA's live list, so close is good enough.
+candidates = ["kimi-k3.1-pro", "nemotron-3.5-super-vl-120b-a12b", "minimax-m3.1-flash", "glm-5.3-flash"]

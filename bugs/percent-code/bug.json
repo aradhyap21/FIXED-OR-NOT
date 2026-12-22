@@ -1,0 +1,30 @@
+{
+ "id": "percent-code",
+ "title": "Unfinished percent code at the end of input",
+ "kind": "Read past the end",
+ "summary": "A percent sign should be followed by two characters. At the very end of the input, the decoder reads them anyway.",
+ "crash": "sale 50%",
+ "tests": [
+  [
+   "a%41b",
+   "aAb\n"
+  ],
+  [
+   "plain",
+   "plain\n"
+  ],
+  [
+   "%7e",
+   "~\n"
+  ]
+ ],
+ "near": [
+  "50%4",
+  "%",
+  "%%",
+  "abc%F"
+ ],
+ "name": "Link decoder",
+ "does": "This program turns web link codes back into normal text, like %41 into A.",
+ "broke": "A % sign at the very end made it crash."
+}

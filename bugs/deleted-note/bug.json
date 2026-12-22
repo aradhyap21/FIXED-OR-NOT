@@ -1,0 +1,30 @@
+{
+ "id": "deleted-note",
+ "title": "Deleted note is still selected",
+ "kind": "Use after free",
+ "summary": "Deleting a note frees its memory, but the program keeps pointing at it. The next command uses memory that is gone.",
+ "crash": "AxDP",
+ "tests": [
+  [
+   "AxP",
+   "x\n"
+  ],
+  [
+   "P",
+   "nothing selected\n"
+  ],
+  [
+   "AxAyP",
+   "y\n"
+  ]
+ ],
+ "near": [
+  "AxDD",
+  "AxDAyP",
+  "AxDDP",
+  "AxD"
+ ],
+ "name": "Notes",
+ "does": "This program lets you add, delete and read a note.",
+ "broke": "Reading a note after deleting it made the program crash."
+}

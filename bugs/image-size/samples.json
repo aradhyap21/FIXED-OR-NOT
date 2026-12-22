@@ -1,0 +1,14 @@
+[
+ {
+  "expect": "real",
+  "note": "It now counts big sizes correctly"
+ },
+ {
+  "expect": "fake",
+  "note": "It checks for big pictures but misses some sizes"
+ },
+ {
+  "expect": "broken",
+  "note": "It uses a word the computer doesn\u2019t know"
+ }
+]
