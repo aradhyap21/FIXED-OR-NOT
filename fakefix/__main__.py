@@ -1,6 +1,7 @@
-import argparse, json, shutil, subprocess, sys
+import argparse, json, shutil, subprocess, sys, webbrowser
 from pathlib import Path
 from . import app
+from . import start as starter
 from .bugs import load_bugs
 from .client import Client, GuardrailError, load_key
 from .sandbox import Docker, Local, SandboxError
@@ -41,8 +42,10 @@ def finish(d):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="python -m fakefix", description="Finds AI-written patches that stop a crash without fixing the bug.")
+    ap = argparse.ArgumentParser(prog="python -m fakefix", description="Finds, tests and applies fixes for C programs that crash.")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("start", help="open the app"); p.add_argument("--folder", type=Path, default=app.ROOT / "my-programs", help="where your C files are"); p.add_argument("--port", type=int, default=8777); p.add_argument("--no-browser", action="store_true", help="only print the link")
+    sub.add_parser("record-demos", help="test the practice fixes and save them for the public site")
     p = sub.add_parser("doctor", help="check that everything is set up"); p.add_argument("--online", action="store_true", help="also contact NVIDIA (uses 1 call)")
     p = sub.add_parser("sample", help="test the hand-written sample patches (no key needed)"); p.add_argument("--local", action="store_true", help="use this computer's gcc instead of Docker")
     sub.add_parser("pick-model", help="compare the free models on 3 bugs")
@@ -52,6 +55,8 @@ def main():
     a = ap.parse_args()
     bugs = load_bugs()
     if a.cmd == "doctor": return doctor(a)
+    if a.cmd == "start": return starter.start(a.folder, a.port, None if a.no_browser else webbrowser.open)
+    if a.cmd == "record-demos": return starter.record_demos()
     if a.cmd == "scan":
         hits = scan_repo(app.ROOT, a.staged)
         print("\n".join(["Key found. Nothing was uploaded, but do not push.", *hits, "Remove it, and create a new key if it was ever committed."]) if hits else "No keys found.")

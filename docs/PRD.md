@@ -1,6 +1,6 @@
 # Product requirements: Fixed or Not
 
-**Status:** works on 24 practice fixes. No AI model has been tested and no users have been interviewed.
+**Status:** the app works end to end with examples and your own fixes. No AI model has been tested and no users have been interviewed.
 
 Related: [why it exists](CASE_STUDY.md), [detailed requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md).
 
@@ -14,7 +14,8 @@ A reviewer who trusts the crash test ships a false sense of safety.
 
 | User | Needs to | Today |
 | --- | --- | --- |
-| **Security engineer** reviewing AI fixes (primary) | Decide which fixes to accept | *Assumed:* replays the crash, then reads the code |
+| **Someone with a crashing C program** and a fix, or none (primary) | Get a fix that works, without breaking anything | *Assumed:* tries it once and hopes |
+| **Security engineer** reviewing AI fixes | Decide which fixes to accept | *Assumed:* replays the crash, then reads the code |
 | **Team choosing an AI model** (secondary) | Know how a model's fixes fail | *Assumed:* compares benchmark scores |
 | **Curious visitor** | Understand the problem in a minute | No simple way to see it |
 
@@ -22,24 +23,33 @@ The app's wording is for the visitor and its evidence is for the engineer. The c
 
 ## Jobs to be done
 
+1. When my program crashes, find a fix that works and put it in safely, so I can get on with my day.
 1. When a fix stops a crash, show me whether the bug is really gone, so I don't accept a fake.
 2. When a fix fails, show me the exact input that breaks it, so I can reject it with a reason.
 3. When the tool can't tell, say so, so I know where my judgement matters.
 
 ## Goals
 
+- Try several fixes safely and pick one only when the evidence allows it.
 - Catch fixes that pass the crash test but fail deeper checks.
 - Let a person decide on one screen.
 - Keep the person's answer separate from the tool's opinion.
 
 ## Non-goals
 
-- Writing fixes for production use.
+- Large projects. One C file at a time.
 - Finding new security bugs.
-- Replacing the reviewer. The tool never makes the final decision.
-- Accounts, teams or a live server. One reviewer is enough to test the idea.
+- Replacing the person. By default nothing is applied without them.
+- Accounts, teams or a public server. One person on one computer is enough to test the idea.
 
-## What it does
+## What the app does
+
+1. You choose a program, say what crashes it, and choose where fixes come from: an AI, you, or an example.
+2. Each fix runs about 260 times on its own sealed copy.
+3. If different fixes pass and agree, the smallest is suggested, or put in if you allowed that. Otherwise you decide.
+4. Undo brings the old file back.
+
+## What the practice game does
 
 1. A model, or the practice set, supplies a fix.
 2. Five checks run in a sealed container: applies, builds, crash stops, normal inputs work, similar inputs survive.
