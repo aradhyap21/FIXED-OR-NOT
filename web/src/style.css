@@ -8,7 +8,7 @@ h1,h2,h3,p,ul{margin:0}ul{list-style:none;padding:0}h1,h2,h3{line-height:1.12;fo
 h1{font-size:clamp(2rem,1.4rem + 2.2vw,3rem);letter-spacing:-.022em}h2{font-size:1.375rem;letter-spacing:-.01em}h3{font-size:1.0625rem}
 p{max-width:56ch}.big{font-size:1.1875rem}small{font-size:.9375rem}code,pre{font-family:var(--mono);font-size:.875rem;font-variant-ligatures:none}code{padding:1px 6px;border-radius:5px;background:var(--tint);overflow-wrap:anywhere;white-space:pre-wrap}
 pre{margin:0;padding:14px 16px;overflow-x:auto;background:var(--tint);border-radius:10px;line-height:1.6}
-a{color:inherit;text-underline-offset:.2em}button,textarea{font:inherit;color:inherit}button,summary{cursor:pointer}
+a{color:inherit;text-underline-offset:.2em}button,input,textarea{font:inherit;color:inherit}button,summary{cursor:pointer}
 :focus-visible{outline:3px solid light-dark(#0b7f8c,#fff);outline-offset:3px;border-radius:6px}
 .wrap{max-width:1080px;margin-inline:auto;padding-inline:clamp(16px,4vw,40px)}.plain-page{padding-block:56px}.plain-page p{margin-top:14px}
 .button{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 34px;border-radius:var(--r);background:var(--main);color:var(--on-main);font-size:1.1875rem;font-weight:700;text-decoration:none;white-space:nowrap}
@@ -44,7 +44,7 @@ progress{flex:1;height:10px;border:0;border-radius:5px;overflow:hidden;backgroun
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
 .choices button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:68px;padding:8px 14px;border:3px solid var(--main);border-radius:var(--r);background:var(--bg);font-size:1.375rem;font-weight:700}
 .choices .icon circle{fill:var(--main)}.choices button:hover{background:var(--main);color:var(--on-main)}.choices button:hover .icon{stroke:var(--main)}.choices button:hover .icon circle{fill:var(--on-main)}
-.said{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 32px;align-items:center}.said h2{font-size:1.625rem}.said p{margin-top:5px}
+.said{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 32px;align-items:center}.said h2{font-size:1.625rem}.said p{margin-top:5px}.why{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;color:var(--soft)}.why input{color:var(--ink)}
 .under{display:grid;gap:4px;margin-top:8px}.under>span{display:flex;gap:24px}.under>span a{display:flex;align-items:center;min-height:44px}
 summary{padding-block:10px;color:var(--soft)}details[open] summary{color:var(--ink);font-weight:600}details>*+*{margin-top:14px}
 .diffs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:20px}.diffs h3{margin-bottom:8px}
@@ -53,7 +53,7 @@ summary{padding-block:10px;color:var(--soft)}details[open] summary{color:var(--i
 .results{padding-block:clamp(28px,5vw,56px) 72px}.results h1{max-width:20ch}.results h1+p{margin-top:14px}.results>.acts{margin-top:22px}.results section{margin-top:48px}.results h2{font-size:1.625rem}.results h2 span{color:var(--soft)}.results h2+p{margin-top:4px;color:var(--soft)}
 .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr));gap:28px clamp(20px,3vw,36px);margin-top:20px}
 .sheet a{display:flex;flex-direction:column;justify-content:space-between;gap:12px;height:100%;font-weight:700;text-decoration:none}.sheet a:hover>span:last-child{text-decoration:underline}.sheet small{display:block;font-weight:400;color:var(--soft)}.sheet .none{flex:1;min-height:110px;font-weight:400}
-.more{margin-top:48px}textarea{width:100%;padding:10px;border:1.5px solid var(--soft);border-radius:10px;background:var(--bg);font-size:1rem}
+.more{margin-top:48px}textarea,.why input{width:100%;padding:10px;border:1.5px solid var(--soft);border-radius:10px;background:var(--bg);font-size:1rem}
 
 @media(max-width:720px){body{font-size:17px}.play{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}.tale .big{margin-top:8px;font-size:1.0625rem}.tale h2{display:none}.facts{margin-top:10px}.facts li{padding-block:8px}.check{padding-top:14px}.tip{min-height:0}
 .answer{padding-block:12px calc(12px + env(safe-area-inset-bottom))}.choices{gap:10px;margin-top:8px}.choices button{min-height:58px;font-size:1.1875rem;gap:8px}.said{grid-template-columns:minmax(0,1fr)}.sheet{grid-template-columns:repeat(2,minmax(0,1fr))}}

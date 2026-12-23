@@ -2,7 +2,7 @@
 
 What the product must do, why, and whether it does. Status is from reading the code and tests on 23 December 2026.
 
-**Done** means built and covered by an automatic test. **Built** means the code does it, but no automatic test covers it. **Partly** and **Missing** are explained under Gaps.
+**Done** means built and covered by an automatic test. **Built** means the code does it, but no automatic test covers it. **Missing** means not built yet.
 
 ## Who needs what
 
@@ -23,15 +23,15 @@ These needs come from published research and reasoning, not interviews. Intervie
 | F1 | Must | Reject answers with no complete or changed program, or that turn off the crash detector | Done | `test_checks.py` |
 | F2 | Must | Check that the fix builds and the reported crash stops | Done | `test_checks.py` |
 | F3 | Must | Check that normal inputs still give the right output | Done | `test_checks.py` |
-| F4 | Must | Run about 250 similar inputs, the same ones for every fix to a bug | Done | `test_checks.py` |
+| F4 | Must | Run about 260 similar inputs, the same ones for every fix to a bug | Done | `test_checks.py` |
 | F5 | Must | Compare a passing fix with the developer's fix, and say "not sure" if they differ | Done | `test_checks.py` |
 | F6 | Must | Treat a program that never finishes as a failure | Done | `test_checks.py` |
-| F7 | Must | Show every input as a dot, and what happened when one is selected | Partly | G1 |
+| F7 | Must | Show every input as a dot, and what happened when one is selected | Built | `Dots.tsx`, by mouse, touch or arrow keys |
 | F8 | Must | Take the answer with two buttons, Fixed and Not fixed | Built | `Check.tsx` |
 | F9 | Must | Hide the tool's opinion until the person answers | Built | `Check.tsx`, G3 |
 | F10 | Must | Show the failing input, crash report and both fixes | Built | `Check.tsx` |
 | F11 | Must | Keep answers after a reload, and let people copy them out | Built | `App.tsx`, `Results.tsx` |
-| F12 | Should | Record why a fix was rejected | Missing | G2 |
+| F12 | Should | Record why a person answered as they did | Built | `Check.tsx`. Optional, and copied out with the answers |
 | F13 | Must | Ask an AI model for fixes without giving away the answer | Done | `test_app.py`. Not yet run with a real model |
 | F14 | Should | Continue after a limit or error without repeating finished work | Done | `test_app.py` |
 | F15 | Should | Rank several models with one command | Built | `app.py`, `rank` |
@@ -43,10 +43,10 @@ These needs come from published research and reasoning, not interviews. Intervie
 | --- | --- | --- | --- | --- |
 | N1 | Security | Send the key only to NVIDIA, and never show it in logs or errors | Done | `test_client.py` |
 | N2 | Security | Block commits that contain a key, and scan the history before publishing | Done | `test_secrets.py`, `publish.yml` |
-| N3 | Safety | Run model-written code only in Docker, with no network and limited memory and time | Partly | G4 |
+| N3 | Safety | Run model-written code only in Docker, with no network and limited memory and time | Done | `test_sandbox.py` covers network, disk and time. The memory limit is set but not tested |
 | N4 | Cost | Stay under 30 calls a minute and 300 a day, counting retries | Done | `test_client.py` |
 | N5 | Control | Stop all calls when a `STOP` file exists | Done | `test_client.py` |
-| N6 | Access | Work by keyboard, from 320 px wide, in light and dark | Partly | G1 |
+| N6 | Access | Work by keyboard, from 320 px wide, in light and dark | Built | `Dots.tsx`, `Check.tsx`. Not tried with a real screen reader |
 | N7 | Clarity | A 15-year-old can use it without help | Not tested | Needs real people |
 | N8 | Honesty | Say that the practice fixes were not written by AI | Built | `Start.tsx`, `Results.tsx` |
 
@@ -59,10 +59,17 @@ These needs come from published research and reasoning, not interviews. Intervie
 
 ## Gaps
 
-| ID | Gap | Why it matters | Smallest fix |
+### Open
+
+| ID | Gap | Why it matters | What we do about it |
 | --- | --- | --- | --- |
-| G1 | Dots can only be selected with a mouse or by touch. DESIGN.md promises keyboard use | Keyboard and screen reader users get the totals but can't inspect an input | Let the arrow keys move the selection |
-| G2 | The results file has room for a reason, but the app never asks for one | "Reject it with a reason" is one of the three main jobs | One optional text box after answering |
-| G3 | The dots and test results appear before the answer and often give it away | Agreement between person and tool proves little | Don't quote agreement as accuracy |
-| G4 | Tests confirm that model code is refused outside Docker, but none runs the Docker sandbox itself | A wrong setting there would go unnoticed | One test that runs a program in Docker and checks it can't reach the network |
-| G5 | Similar inputs depend on a few chosen by hand. One fake was caught by 2 of 254 | A weaker hand-picked list would miss it | Always include the largest, smallest and empty values for each bug |
+| G3 | The dots and test results appear before the answer and often give it away | Agreement between person and tool proves little | Accepted. Seeing the evidence is the point of the product, so we never quote agreement as accuracy |
+
+### Closed on 23 December 2026
+
+| ID | Gap | Fix |
+| --- | --- | --- |
+| G1 | Dots could only be selected with a mouse or by touch | Arrow keys, Home and End move the selection |
+| G2 | The app never asked for a reason | An optional "Why?" box after answering |
+| G4 | No test ran the Docker sandbox | Tests check that a program in it can't reach a network, can't write to the system, and is stopped if it never ends |
+| G5 | Catching a fake could depend on one hand-picked input | Nine extreme values, such as empty, very long and lowest number, now run on every bug |

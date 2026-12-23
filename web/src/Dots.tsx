@@ -29,7 +29,15 @@ export function Dots({ marks, cols, label, picked, onPick }: { marks: string; co
     const i = row * cols + col
     if (i >= 0 && i < marks.length) onPick?.(i)
   }
-  return <svg className={`dots${onPick ? ' live' : ''}`} viewBox={`0 0 ${cols * 20} ${rows * 20}`} role={label ? 'img' : undefined} aria-hidden={!label} aria-label={label || undefined} onClick={onPick && pick}>
+  const move = (e: React.KeyboardEvent) => {
+    const now = picked ?? -1, last = marks.length - 1
+    const to = { ArrowRight: now + 1, ArrowLeft: now - 1, ArrowDown: now + cols, ArrowUp: now - cols, Home: 0, End: last }[e.key]
+    if (to === undefined || e.ctrlKey || e.metaKey || e.altKey) return
+    e.preventDefault()
+    onPick?.(picked === undefined && e.key !== 'End' ? 0 : Math.min(last, Math.max(0, to)))
+  }
+  const keys = onPick && { role: 'slider', tabIndex: 0, onKeyDown: move, 'aria-valuemin': 1, 'aria-valuemax': marks.length, 'aria-valuenow': (picked ?? 0) + 1, 'aria-valuetext': picked === undefined ? 'No try selected' : `Try ${picked + 1}` }
+  return <svg className={`dots${onPick ? ' live' : ''}`} viewBox={`0 0 ${cols * 20} ${rows * 20}`} role={label ? 'img' : undefined} aria-hidden={!label} aria-label={label || undefined} onClick={onPick && pick} {...keys}>
     <path className="same" d={path('.')} /><path className="diff" d={path('d')} /><path className="hole" d={path('d')} /><path className="crash" d={path('x')} />
     {picked !== undefined && <circle className="picked" cx={at(picked, cols)[0]} cy={at(picked, cols)[1]} r="12" />}
   </svg>

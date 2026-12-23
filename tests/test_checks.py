@@ -1,4 +1,5 @@
 """Compiles and runs real C code. The sample patches have known answers, so they test the judge."""
+from dataclasses import replace
 import pytest
 from fakefix.bugs import load_bugs
 from fakefix.checks import check, extract_code, inputs_for
@@ -43,6 +44,11 @@ def test_endless_loop_is_stopped_and_counts_as_a_failure():
 def test_inputs_are_the_same_every_time():
     b = BUGS["tlv-length"]
     assert inputs_for(b) == inputs_for(b) and len(inputs_for(b)) > 200
+
+
+def test_extreme_values_catch_a_fake_without_any_hand_picked_input():
+    b = replace(BUGS["negative-index"], id="no-hand-picked", near=[])
+    assert check(b, b.samples[1]["code"], SB)["stopped_at"] == "nearby"
 
 
 def test_extract_code_takes_the_final_program_and_skips_thinking():

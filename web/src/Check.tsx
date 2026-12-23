@@ -58,7 +58,7 @@ export function Check({ data, patch: p, reviews, save, stored }: { data: Results
             {marks.includes('d') && <li className="diff">Different answer</li>}
             {marks.includes('.') && <li className="same">Worked</li>}
           </ul>
-          <p className="tip" aria-live="polite">{picked === undefined ? 'Tap a dot to see what we tried.'
+          <p className="tip" aria-live="polite">{picked === undefined ? 'Tap a dot, or use the arrow keys, to see what we tried.'
             : <>We typed <code>{bug?.inputs?.[picked] || 'nothing'}</code> {marks[picked] === 'x' ? <strong className="bad">and it crashed.</strong>
               : marks[picked] === 'd' ? <>and got <code>{clean(p.outputs?.[picked])}</code>. The correct answer is <code>{clean(bug?.expected?.[picked])}</code>.</>
               : <>and got <code>{clean(bug?.expected?.[picked])}</code>. That’s correct.</>}</>}</p>
@@ -80,6 +80,8 @@ export function Check({ data, patch: p, reviews, save, stored }: { data: Results
           <a ref={nextLink} className="button" href={next ? `#patch-${next.id}` : '#results'} onClick={e => { if (Date.now() - savedAt.current < 400) e.preventDefault() }}>{next ? 'Next' : 'See my results'}</a>
           <button className="link" onClick={() => setEditing(true)}>Change my answer</button>
         </p>
+        <label className="why">Why? (optional)
+          <input value={saved.reason} maxLength={300} onChange={e => save(p.id, { ...saved, reason: e.target.value })} /></label>
       </div>}
     </section>
 

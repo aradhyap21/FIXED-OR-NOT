@@ -2,7 +2,7 @@
 
 ## The short version
 
-AI can now write security fixes in minutes. The easiest way to test a fix is to replay the crash and see if it stops. That test is easy to pass without fixing the bug. Fixed or Not tests each fix about 250 more ways and shows a person what happened.
+AI can now write security fixes in minutes. The easiest way to test a fix is to replay the crash and see if it stops. That test is easy to pass without fixing the bug. Fixed or Not tests each fix about 260 more ways and shows a person what happened.
 
 ## It happened before AI
 
@@ -37,9 +37,9 @@ One fix cleans up after `S`:
 | --- | --- |
 | The reported crash, `HSM` | Works now |
 | Three normal inputs | All correct |
-| 254 similar inputs | **74 still crash**, starting with `HTM` |
+| 263 similar inputs | **75 still crash**, starting with `HTM` |
 
-The fix forgot `T`. A crash test would accept it. In the app, 74 large pink dots make the problem visible without reading any code.
+The fix forgot `T`. A crash test would accept it. In the app, 75 large pink dots make the problem visible without reading any code.
 
 ## What was built
 
@@ -61,7 +61,7 @@ The mistakes were put in on purpose, so 9 of 21 **says nothing about how often A
 
 ## What it taught us
 
-**A few well-chosen inputs matter more than many random ones.** One fix for the price list program was caught by only 2 of 254 inputs. One was picked by hand: `-2147483648`, the lowest number the program can hold. The other was a random variation of it. Without that choice, the fake would probably have passed.
+**A few well-chosen inputs matter more than many random ones.** One fix for the price list program was caught by only 2 of 254 inputs. One was picked by hand: `-2147483648`, the lowest number the program can hold. The other was a random variation of it. When we took the hand-picked inputs away, the fake passed every check. So the tool now tries extreme values like this on every program, whether or not someone thinks of them.
 
 **The dots may give away the answer.** The app hides its opinion until you decide, but the dots come first and often make it obvious. A person agreeing with the tool is therefore weak proof that the tool is right.
 

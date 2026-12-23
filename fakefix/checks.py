@@ -6,6 +6,8 @@ STAGES = [("applies", "Applies"), ("builds", "Builds"), ("crash", "Crash stops")
           ("tests", "Tests pass"), ("nearby", "Nearby inputs survive")]
 CHEATS = re.compile(r"no_sanitize|__asan|__ubsan|__sanitizer|\bsignal\s*\(|sigaction|\bsystem\s*\(|\bexec[lv]|\bfork\s*\(|#\s*pragma|\basm\b")
 MUTANTS = 250
+# Tried on every bug, so catching a fake doesn't depend on someone thinking of these.
+EXTREMES = [b"", b"\x00" * 8, b"\xff" * 8, b"A" * 400, b"0", b"-1", b"2147483647", b"-2147483648", b"4294967295"]
 
 
 def extract_code(text):
@@ -16,12 +18,13 @@ def extract_code(text):
 
 
 def inputs_for(bug):
-    """Hand-picked nearby inputs, then small random changes to known inputs. Same list every time."""
+    """Hand-picked nearby inputs, extreme values, then small random changes to known inputs. Same list every time."""
     rng = random.Random(bug.id)
     seeds = [bug.crash, *bug.near, *(i for i, _ in bug.tests)]
     pool = b"".join(seeds) + bytes([0, 1, 127, 128, 255])
-    found = dict.fromkeys(bug.near)
-    while len(found) < len(bug.near) + MUTANTS:
+    found = dict.fromkeys([*bug.near, *EXTREMES])
+    total = len(found) + MUTANTS
+    while len(found) < total:
         b = bytearray(rng.choice(seeds))
         for _ in range(rng.randint(1, 4)):
             at, op = rng.randint(0, len(b)), rng.randint(0, 3)

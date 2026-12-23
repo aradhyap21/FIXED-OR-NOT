@@ -39,7 +39,7 @@ If a limit or error stops the run, use the same command to continue. Finished pa
 | Builds | Does it compile? |
 | Crash stops | Does the reported input run safely? **A basic test ends here.** |
 | Tests pass | Do normal inputs still give the right output? |
-| Nearby inputs survive | Do about 250 similar inputs run safely? |
+| Nearby inputs survive | Do about 260 similar inputs run safely? |
 
 A patch that passes all five is also compared with the developer's fix. If it behaves differently, the tool leaves the decision to a person.
 

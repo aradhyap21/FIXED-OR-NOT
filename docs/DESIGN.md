@@ -2,7 +2,7 @@
 
 ## Idea
 
-A program crashed, someone fixed it, and we tried it about 250 more times. Every dot is one try. Is it fixed, or not?
+A program crashed, someone fixed it, and we tried it about 260 more times. Every dot is one try. Is it fixed, or not?
 
 The test for every screen: could a 15-year-old use it without help?
 
@@ -39,4 +39,4 @@ Crashes are large dots, different answers are rings, and working tries are small
 
 ## Access
 
-Works from 320 px wide, by keyboard, in light and dark. Keys: 1 for Fixed, 2 for Not fixed, Enter for Next.
+Works from 320 px wide, by keyboard, in light and dark. Keys: 1 for Fixed, 2 for Not fixed, Enter for Next, and arrow keys to move between dots.

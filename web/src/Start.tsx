@@ -8,7 +8,7 @@ export function Start({ data, done, next }: { data: Results; done: number; next?
   const total = data.patches.length
   return <main className="start"><div className="wrap">
     <h1>Is it really fixed?</h1>
-    <p className="big">A program crashed. Someone fixed it. We tried the fix about 250 more times, and every dot is one try.</p>
+    <p className="big">A program crashed. Someone fixed it. We tried the fix about 260 more times, and every dot is one try.</p>
     <ul className="examples">
       {good && <li><Dots marks={good.outcomes!} cols={22} label={describe(good.outcomes!)} /><p><strong>Fixed</strong>Every try worked.</p></li>}
       {bad && <li><Dots marks={bad.outcomes!} cols={22} label={describe(bad.outcomes!)} /><p><strong>Not fixed</strong>The {count(bad.outcomes!, 'x')} pink dots still crashed.</p></li>}

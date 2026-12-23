@@ -67,7 +67,7 @@ There are no targets yet, because there is no baseline until the first AI run.
 | Risk | Response |
 | --- | --- |
 | Small, made-up bugs don't represent real ones | Say so in the app. Add real bugs from ARVO |
-| A fake slips past all the similar inputs | One practice fake was caught by only 2 of 254. Test more inputs and call the result evidence, not proof |
+| A fake slips past all the similar inputs | One practice fake is caught by only 2 of 261. Extreme values now run on every bug. Call the result evidence, not proof |
 | The model already knows these bug patterns | Compare models with each other, not with real-world rates |
 | The dots sway the reviewer | Don't use agreement as proof. Have an expert judge some fixes from the code alone |
 | Code written by a model is unsafe to run | Run it only in a sealed container |

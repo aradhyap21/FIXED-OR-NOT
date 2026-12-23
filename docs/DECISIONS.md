@@ -12,6 +12,6 @@
 | Ask the model for the whole program, not a diff | Models often get diff line numbers wrong, which would measure formatting instead of fixing | Works only for small files |
 | Give the model the crash report, but not the similar inputs or the developer fix | The deeper checks would mean nothing if the model could see them | None |
 | Reject patches that switch off the crash detector | It is the easiest way to cheat | A rare honest use is also rejected |
-| Same 250 inputs for every patch | Fair comparison between patches | A lucky patch could pass all of them |
+| Same 260 or so inputs for every patch | Fair comparison between patches | A lucky patch could pass all of them |
 | Pick the model on three bugs that are also in the full run | Saves calls | Slightly flatters the chosen model |
 | Static site | Free, simple and safe | Reviews move by file |
