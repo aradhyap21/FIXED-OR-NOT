@@ -1,76 +1,80 @@
 # Product requirements: Fixed or Not
 
+**Status:** works on 24 practice fixes. No AI model has been tested and no users have been interviewed.
+
+Related: [why it exists](CASE_STUDY.md), [detailed requirements](REQUIREMENTS.md), [roadmap](ROADMAP.md).
+
 ## Problem
 
-AI finds and patches bugs faster than people can review. The easiest test of a patch is whether the crash stops. A patch can pass that test and still leave the bug in place. A reviewer who trusts it ships a false sense of safety.
+AI writes security fixes faster than people can review them. The easiest test is whether the crash stops, but a fix can pass it and leave the bug in place. In DARPA's AI Cyber Challenge, 38% and 46% of the AI fixes in two reviewed sets [were wrong even though they passed the automatic tests](https://arxiv.org/abs/2602.07666).
 
-## User
+A reviewer who trusts the crash test ships a false sense of safety.
 
-**Primary:** a security engineer who reviews many AI-written patches and must decide which to accept.
-**Secondary:** a team training or choosing a patching model, who needs to know how its patches fail.
+## Users
 
-*Assumption, not yet tested:* reviewers find evidence (a failing input) more useful than a score. The interview script in RESEARCH.md tests this.
+| User | Needs to | Today |
+| --- | --- | --- |
+| **Security engineer** reviewing AI fixes (primary) | Decide which fixes to accept | *Assumed:* replays the crash, then reads the code |
+| **Team choosing an AI model** (secondary) | Know how a model's fixes fail | *Assumed:* compares benchmark scores |
+| **Curious visitor** | Understand the problem in a minute | No simple way to see it |
+
+The app's wording is for the visitor and its evidence is for the engineer. The code sits behind one link so that both can use the same screen. Whether that works for engineers is untested.
 
 ## Jobs to be done
 
-1. When a patch stops a crash, show me whether the bug is really gone, so I don't accept a fake fix.
-2. When a patch fails, show me the exact input that breaks it, so I can reject it with a reason.
+1. When a fix stops a crash, show me whether the bug is really gone, so I don't accept a fake.
+2. When a fix fails, show me the exact input that breaks it, so I can reject it with a reason.
 3. When the tool can't tell, say so, so I know where my judgement matters.
 
 ## Goals
 
-- Catch patches that pass the crash test but fail deeper checks.
-- Let a reviewer reach a verdict on one screen.
-- Record human verdicts separately from the tool's suggestions.
+- Catch fixes that pass the crash test but fail deeper checks.
+- Let a person decide on one screen.
+- Keep the person's answer separate from the tool's opinion.
 
 ## Non-goals
 
-- Writing patches for production use.
-- Replacing the reviewer. The tool never gives a final verdict.
-- Finding new vulnerabilities.
+- Writing fixes for production use.
+- Finding new security bugs.
+- Replacing the reviewer. The tool never makes the final decision.
+- Accounts, teams or a live server. One reviewer is enough to test the idea.
 
-## Requirements
+## What it does
 
-| Priority | Requirement | Done when |
-| --- | --- | --- |
-| Must | Run five checks on each patch | All 24 sample patches get their known answer |
-| Must | Show the failing input and crash report | "Show the code" has both, or the wrong output |
-| Must | Compare the patch with the developer fix | "Show the code" puts both side by side |
-| Must | Show every similar input, not only a count | Each input is a dot, and selecting it shows what happened |
-| Must | Answer with one of two buttons | Fixed and Not fixed are visible without scrolling |
-| Must | A 15-year-old can use it without help | The words program, crash and fix are enough. Code stays hidden until opened. *Not yet tested with real people* |
-| Must | Record a human verdict | It survives a reload and can be exported |
-| Must | Hide the tool's suggestion until the reviewer decides | Suggestion is absent before saving |
-| Must | Protect the API key and limit calls | Guardrail tests pass |
-| Should | Continue a run after a limit or error | No finished patch is requested twice |
-| Should | Compare free models | One command prints a ranking |
-| Could | Use real open-source bugs from ARVO | Next release |
-| Won't, for now | Accounts, teams, live server | One reviewer is enough to test the idea |
+1. A model, or the practice set, supplies a fix.
+2. Five checks run in a sealed container: applies, builds, crash stops, normal inputs work, similar inputs survive.
+3. A fix that passes all five is compared with the developer's fix.
+4. A person sees one dot per input and answers Fixed or Not fixed.
+5. The app then shows what the tests say, and adds the answer to My results.
 
 ## Metrics
 
-**Main measure:** the share of patches that pass the crash test but fail a deeper check. This is the problem the product exists to expose.
+**Main measure:** of the fixes that stop the crash, the share that fail a deeper check. This is the problem the product exists to expose.
 
-| Type | Metric | Why |
+| Type | Metric | Now |
 | --- | --- | --- |
-| Quality | Tool and human agreement | Shows if suggestions can be trusted |
-| Quality | Real fixes wrongly called fake | The costliest mistake, because it wastes good work |
-| Usage | Time from opening a patch to a verdict | Shows if the evidence is clear. Not measured yet |
-| Guardrail | Key leaks | Must stay at zero |
+| Main | Fixes that stopped the crash but didn't fix the bug | 9 of 21 in the practice set, by design. No AI figure yet |
+| Quality | Known answers the checks get right | 24 of 24 |
+| Quality | Real fixes wrongly called fake, the costliest mistake | 0 of 10 in the practice set |
+| Quality | Person and tool agree | Not collected. Weak evidence, because the dots hint at the answer |
+| Usage | Time from opening a fix to answering | Not measured. The app doesn't record it |
+| Safety | API keys leaked | 0 found in the files or git history |
 
-No targets are set. There is no baseline until the first model run.
+There are no targets yet, because there is no baseline until the first AI run.
 
 ## Risks
 
 | Risk | Response |
 | --- | --- |
-| Small, made-up bugs don't represent real ones | Say so in the app. Add ARVO bugs next |
-| The model may know common bug patterns | Compare models with each other, not with real-world rates |
-| The suggestion biases the reviewer | Hide it until the verdict is saved |
-| Model-written code is unsafe to run | Run it only in a sealed container |
+| Small, made-up bugs don't represent real ones | Say so in the app. Add real bugs from ARVO |
+| A fake slips past all the similar inputs | One practice fake was caught by only 2 of 254. Test more inputs and call the result evidence, not proof |
+| The model already knows these bug patterns | Compare models with each other, not with real-world rates |
+| The dots sway the reviewer | Don't use agreement as proof. Have an expert judge some fixes from the code alone |
+| Code written by a model is unsafe to run | Run it only in a sealed container |
+| Similar tools already exist | They score AI systems. This helps one person judge one fix. Interviews must show that this matters |
 
 ## Open questions
 
-- Should a safe patch that behaves differently count as a real fix?
-- How many similar inputs are enough before a reviewer trusts the result?
-- Would a reviewer use this inside their code review tool instead?
+- Should a safe fix that behaves differently count as fixed?
+- How many similar inputs are enough?
+- Would a reviewer rather see this inside their code review tool?

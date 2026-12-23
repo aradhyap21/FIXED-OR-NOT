@@ -69,4 +69,4 @@ Then open the repository's Settings, choose Pages, and set the source to GitHub 
 
 `python -m pytest` needs gcc and runs on Linux, Mac or WSL. `cd web && npm test` runs anywhere.
 
-More: [PRD](docs/PRD.md), [plan](docs/PLAN.md), [design](docs/DESIGN.md), [research](docs/RESEARCH.md), [decisions](docs/DECISIONS.md), [case study](docs/CASE_STUDY.md)
+More: [PRD](docs/PRD.md), [requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), [design](docs/DESIGN.md), [research](docs/RESEARCH.md), [decisions](docs/DECISIONS.md), [case study](docs/CASE_STUDY.md)
