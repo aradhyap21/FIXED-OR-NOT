@@ -18,7 +18,7 @@ jobs:  # Actions are pinned to exact versions, so nobody can swap the code behin
       - run: npm ci && npm audit --audit-level=high && npm test && npm run build
         working-directory: web
       - if: github.event_name == 'push'
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: web/dist }
   deploy:  # a separate job, so re-running a failed publish doesn't upload the site twice
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
