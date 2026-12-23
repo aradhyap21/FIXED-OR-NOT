@@ -1,72 +1,65 @@
 # Fixed or Not
 
-Finds AI-written security patches that stop a crash without fixing the bug.
+Your C program crashes. Fixed or Not tries several fixes on safe copies, compares them, and shows you which one works.
 
-AI can now write patches faster than people can review them. A common test is "does the crash stop?", but a patch can pass that test by blocking one input, or by removing a feature. This tool runs each patch through five checks, collects the evidence, and helps a reviewer decide: real fix, fake fix or broken.
+[See it on the website](https://aradhyap21.github.io/FIXED-OR-NOT/). The site plays recorded tests. To test your own programs, run the app on your computer.
 
-**Status:** the tool works end to end on 24 hand-written sample patches. AI model results are not in yet.
+## Start
 
-## See it
-
-You need Python 3.11 or newer, Node 22 or newer, and Docker.
+You need [Python 3.11 or newer](https://www.python.org/downloads/), [Node 22](https://nodejs.org/) and [Docker](https://www.docker.com/products/docker-desktop/). Start Docker first.
 
 ```sh
-git init -b main
-git config core.hooksPath scripts/hooks   # blocks any commit that contains a key
-python -m fakefix sample                  # tests the sample patches, no key needed
-cd web
-npm install
-npm run dev
+git clone https://github.com/aradhyap21/FIXED-OR-NOT
+cd FIXED-OR-NOT
+python -m fakefix start
 ```
 
-## Test a real AI model
+The terminal prints a private link that works once. The first start downloads a compiler of about 1.4 GB.
 
-1. Create a free key on [build.nvidia.com](https://build.nvidia.com).
-2. Copy `.env.example` to `.env` and put the key after `NVIDIA_API_KEY=`. Never paste it anywhere else.
-3. Check the setup: `python -m fakefix doctor --online`
-4. Compare the free models on three bugs: `python -m fakefix pick-model`
-5. Run the best one on every bug: `python -m fakefix run --model kimi-k3.1-pro`
-6. Open the web app and review each patch. On My results, open "More options", choose "Copy my answers" and save them as `reviews.json`.
-7. Add them to the results: `python -m fakefix merge-reviews reviews.json`
+Put your `.c` files in `my-programs/`, or use another folder with `--folder path`. A sample, `price.c`, is there to begin with.
 
-If a limit or error stops the run, use the same command to continue. Finished patches are kept.
+## What it does
 
-## The five checks
+1. **Copy.** Each fix gets its own copy, in a sealed container with no internet and no access to your files.
+2. **Try.** It types about 260 things into each copy: what crashed it, what works, and many variations.
+3. **Choose.** The original program is the reference. A fix must stop the crash and keep every answer that was right.
 
-| Check | Question |
+| What happened | What you get |
 | --- | --- |
-| Applies | Is it a complete, changed program that leaves the crash detector on? |
-| Builds | Does it compile? |
-| Crash stops | Does the reported input run safely? **A basic test ends here.** |
-| Tests pass | Do normal inputs still give the right output? |
-| Nearby inputs survive | Do about 260 similar inputs run safely? |
+| Two or more different fixes pass and always agree | The smallest one is suggested. If you turned on "Put it in for me", it goes into your file, with Undo |
+| Fixes pass but disagree | You choose the answer you want |
+| Only one passes | You read it and decide |
+| None pass | Your file is left alone |
 
-A patch that passes all five is also compared with the developer's fix. If it behaves differently, the tool leaves the decision to a person.
+Fixes can come from an AI, from you, or from the built-in examples. You can also check a single fix, or practice on 24 fixes with known answers.
 
-## Guardrails
+## Ask an AI
 
-- The key is read from `.env`, sent only to `integrate.api.nvidia.com`, and removed from logs and errors.
-- Commits that contain a key are blocked, and the publish step scans the whole history again.
-- Calls are limited to 30 a minute and 300 a day. Change this in `limits.toml`.
-- Create an empty file named `results/STOP` to block all calls at once.
-- Code written by a model runs only in Docker, with no network, a read-only system, and time and memory limits.
+Optional. Get a free key at [build.nvidia.com](https://build.nvidia.com), copy `.env.example` to `.env`, and put the key after `NVIDIA_API_KEY=`. Never paste it anywhere else. Asking the AI sends that program to NVIDIA. More in [ENV_TEMPLATE](docs/ENV_TEMPLATE.md).
 
 ## Limits
 
-- The eight bugs are small programs written for this project. They copy common bug types, not real products.
-- Passing every check is strong evidence, not proof.
-- NVIDIA's free access is for testing, not production. Read its trial terms before you publish results.
+- One C file at a time, up to 40 KB, that reads typed text and prints an answer.
+- Passing every try is strong evidence, not proof. Read the change before you rely on it.
+- The examples and practice fixes were written by hand. No real AI model has been tested with this app yet.
+- It is for one person on one computer. Don't put it on a public server.
 
-## Publish
+## Work on it
 
 ```sh
-gh repo create fixed-or-not --public --source . --push
+git config core.hooksPath scripts/hooks   # blocks commits that contain a key
+python -m pytest                          # needs gcc; the sandbox tests also need Docker
+cd web && npm ci && npm test && npm run build
 ```
 
-Then open the repository's Settings, choose Pages, and set the source to GitHub Actions.
+Other commands: `python -m fakefix --help`. They test AI models on eight known bugs.
 
-## Tests
+## Documents
 
-`python -m pytest` needs gcc and runs on Linux, Mac or WSL. `cd web && npm test` runs anywhere.
-
-More: [PRD](docs/PRD.md), [requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), [design](docs/DESIGN.md), [research](docs/RESEARCH.md), [decisions](docs/DECISIONS.md), [case study](docs/CASE_STUDY.md)
+| To | Read |
+| --- | --- |
+| Understand the idea | [Mental model](docs/MENTAL_MODEL.md), [flow](docs/FLOW.md), [case study](docs/CASE_STUDY.md) |
+| Understand the code | [Architecture](docs/ARCHITECTURE.md), [constraints](docs/CONSTRAINTS.md), [decisions](docs/DECISIONS.md), [dependencies](docs/DEPENDENCIES.md) |
+| Keep it safe | [Security](SECURITY.md), [environment](docs/ENV_TEMPLATE.md) |
+| Release and repair | [Checklist](docs/CHECKLIST.md), [rollback](docs/ROLLBACK.md), [bugs](docs/BUGS.md) |
+| Plan | [PRD](docs/PRD.md), [requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), [design](docs/DESIGN.md), [research](docs/RESEARCH.md) |

@@ -9,6 +9,7 @@ Ordered by what we most need to learn. There are no dates, because the next step
 | Checks | All 24 practice fixes get the right answer |
 | Review app | A person can judge every fix on one screen |
 | Safety | Key protection, call limits and a sealed container with tested network and disk limits |
+| App | Tries several fixes on copies, compares them, and applies one with Undo |
 | Website | Live at [aradhyap21.github.io/FIXED-OR-NOT](https://aradhyap21.github.io/FIXED-OR-NOT/) |
 | Stronger evidence | Extreme values run on every bug, dots work by keyboard, and people can say why |
 
@@ -16,6 +17,9 @@ Ordered by what we most need to learn. There are no dates, because the next step
 
 | Step | Finished when | Needs |
 | --- | --- | --- |
+| Watch 3 people use the app | Each can fix `price.c` without help, or we know what stopped them | People who read a little C |
+| Try the AI for real | "Ask an AI" has fixed the sample, and we know how often fixes agree | An NVIDIA key |
+| Try Windows and Mac | The checklist passes on both | Two computers |
 | Interview 2 or 3 security engineers | The table in RESEARCH.md is filled in | People to talk to |
 | First AI run | One model has written 24 fixes, and the main measure has a real number | An NVIDIA key and Docker |
 | Review those fixes by hand | Every fix has a person's answer | The first AI run |
@@ -36,6 +40,8 @@ What is still open is in [REQUIREMENTS.md](REQUIREMENTS.md#gaps).
 | --- | --- |
 | Add 5 to 10 real bugs from [ARVO](https://github.com/n132/arvo) | Matters most for trust, but each bug needs its own large Docker image, and the whole-program prompt won't fit big projects |
 | Show results inside a code review tool | Only if the interviews ask for it |
+| Programs with several files, or other languages | Needs a build step per project. Wait until one file is clearly useful |
+| Ask two different AIs | Fixes from one AI can share a mistake, so agreement would mean more |
 
 ## Order, and why
 
@@ -50,5 +56,5 @@ Scores are estimates from 1 (low) to 5 (high). Value and confidence raise priori
 ## Not doing
 
 - **Accounts and teams.** One reviewer is enough to test the idea.
-- **A live server.** A static page is free to host and has nothing to attack.
-- **Writing production fixes.** The product judges fixes. It doesn't sell them.
+- **A public server that runs code.** The app runs on your computer, and the public site only plays recordings.
+- **Applying a fix without evidence.** If the tests can't settle it, a person does.

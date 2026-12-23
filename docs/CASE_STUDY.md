@@ -47,6 +47,8 @@ The fix forgot `T`. A crash test would accept it. In the app, 75 large pink dots
 2. **A comparison** with the developer's fix. If nothing crashes but the answers differ, the tool says it isn't sure.
 3. **One screen per fix.** Every dot is one try, and there are two buttons: Fixed and Not fixed.
 
+4. **An app** that uses the same idea on your own program: try several fixes on copies, compare them, and put one in only when the evidence allows it.
+
 The main choices and their costs are in [DECISIONS.md](DECISIONS.md).
 
 ## Results so far

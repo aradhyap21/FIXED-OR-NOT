@@ -2,7 +2,6 @@
 
 ## Background
 
-- [Prescera Labs, Proof by exploit](https://www.presceralabs.ai/blog/proof-by-exploit): AI-found bugs should come with a working proof and a candidate patch. It says correct patches are still hard for AI.
 - [On the Reliability of LLM-Based Vulnerability Patching Benchmarks](https://arxiv.org/pdf/2610.10150): a patch can satisfy an automatic test by dodging the crash or special-casing the input.
 - [ARVO](https://github.com/n132/arvo): thousands of real, repeatable bugs with the developers' fixes. The planned source for the next release.
 
