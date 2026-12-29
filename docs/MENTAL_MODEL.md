@@ -38,3 +38,14 @@ Agreement is a hint, not proof. Two fixes from one AI can share a mistake.
 | AI | Suggests fixes | Runs, judges or applies them |
 | Tests | Decide what holds up | Guess what you want |
 | You | Settle what the tests can't | Have to trust us: every try and change is shown |
+
+## The same idea for a web app
+
+A crashing C program and a leaky web app are the same problem: is it really fixed? So the web check works the same way, with the walls swapped for break-ins.
+
+- **The copy** is still a sealed box, but now the app and two made-up users (Ann and Ben) run inside it together, with no internet.
+- **The walls** are the break-ins: Ben opening Ann's note, a stranger reading data with no sign-in, an admin page left open, a secret sitting in the code. A random marker in Ann's data proves a break-in really went through.
+- **Held up** means every break-in that worked before is closed, and nothing that was safe has opened.
+- **Agreement** still decides: two different fixes that both close every hole are strong evidence, so one can go in on its own. One fix alone, you read first.
+
+The app stays in its folder, untouched, until a fix has earned its place. The AI writes the fixes; the break-ins judge them.

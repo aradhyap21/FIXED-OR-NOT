@@ -9,9 +9,10 @@ import { Home } from './Home'
 import { History, Setup } from './More'
 import { Practice } from './Practice'
 import { Demo, Live } from './RunPage'
+import { AppDemo, AppHistory, AppLive, AppMap, AppStart } from './AppCheck'
 import { Main, Page, Roll } from './ui'
 
-const readHash = () => decodeURIComponent(location.hash.slice(1))
+const readHash = () => decodeURIComponent(location.hash.slice(1).split('?')[0])
 
 function useReviews(data: Data | null) {
   const key = `ffd-reviews-${data?.source}`
@@ -32,7 +33,7 @@ function useReviews(data: Data | null) {
   return { reviews, stored, save: (id: string, r: Review) => write({ ...local, [id]: r }), restart: () => write({}) }
 }
 
-const NAV = [['find', 'Fix'], ['check', 'Check'], ['history', 'History'], ['practice', 'Practice']] as const
+const NAV = [['app', 'App'], ['find', 'Program'], ['history', 'History'], ['practice', 'Practice']] as const
 
 function Nav({ now }: { now: string }) {
   const nav = useRef<HTMLElement>(null)
@@ -68,8 +69,14 @@ export function App({ data: raw }: { data: Data | null }) {
 
   const patch = data?.patches.find(p => `patch-${p.id}` === page)
   const results = page === 'results' || page === 'findings', demo = page.startsWith('demo-') ? page.slice(5) : ''
-  const now = page.startsWith('run-') || demo ? '' : patch || results ? 'practice' : page
+  const app = page === 'app' || page.startsWith('app-')
+  const now = page.startsWith('run-') || demo ? '' : app ? 'app' : patch || results ? 'practice' : page
   const view = () => {
+    if (page === 'app') return <AppStart key={page} status={status} />
+    if (page === 'app-demo') return <AppDemo />
+    if (page === 'app-history') return <AppHistory />
+    if (page.startsWith('app-run-') && LOCAL) return <AppLive key={page} id={page.slice(8)} />
+    if (page.startsWith('app-map-') && LOCAL) return <AppMap key={page} name={page.slice(8)} />
     if (page === 'find' || page === 'check') return <Form key={page} kind={page} status={status} />
     if (page.startsWith('run-') && LOCAL) return <Live key={page} id={page.slice(4)} />
     if (isDemo(demo)) return <Demo key={demo} name={demo} />

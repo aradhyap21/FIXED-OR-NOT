@@ -43,7 +43,7 @@ export function Setup({ status, again, problem }: { status: Status | null; again
       <li><h2><Mark tone={docker === 'ready' ? 'good' : 'bad'} />Docker</h2><p>{docker === 'ready' ? 'Ready. Every test runs in a sealed box with no internet.' : docker === 'missing' ? <>Not installed. <a href="https://www.docker.com/products/docker-desktop/">Get Docker</a>, start it, then look again.</>
         : docker === 'off' ? 'Installed, but not running. Start it, then look again.' : 'Running, but the compiler isn’t downloaded. Stop the app in the terminal and start it again.'}</p>
         {docker !== 'ready' && <button className="side" type="button" onClick={again}>Look again</button>}</li>
-      <li><h2><Mark tone={status.ai ? 'good' : 'plain'} />AI key</h2>{status.ai ? <p>Ready. {status.used} of {status.limit} calls used today.</p>
-        : <><p>Optional. You can test your own fixes without it.</p><ol><li>Get a free key at <a href="https://build.nvidia.com/">build.nvidia.com</a>.</li><li>Copy <code>.env.example</code> to <code>.env</code>.</li><li>Put the key after <code>NVIDIA_API_KEY=</code>. Never paste it into this page.</li></ol><button className="side" type="button" onClick={again}>Look again</button></>}</li>
+      <li><h2><Mark tone={status.ai ? 'good' : 'plain'} />{status.maker} key</h2>{status.ai ? <p>Ready. {status.used} of {status.limit} calls used today.</p>
+        : <><p>Optional. You can test your own fixes without it.</p><ol><li>Copy <code>.env.example</code> to <code>.env</code>.</li><li>{status.ai_problem ?? `Add your ${status.maker} key there.`}</li><li>Never paste the key into this page.</li></ol><button className="side" type="button" onClick={again}>Look again</button></>}</li>
       <li><h2><Mark tone="good" />Your folder</h2><p>We only read and change <code>.c</code> files here:</p><pre tabIndex={0}>{status.folder}</pre><p>To use another one, start with <code>--folder</code> and its path.</p></li></ul>}</Page>
 }

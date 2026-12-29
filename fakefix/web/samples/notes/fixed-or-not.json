@@ -1,0 +1,22 @@
+{
+  "name": "Notes",
+  "runtime": "python",
+  "start": "python3 app.py",
+  "port": 8080,
+  "health": "/",
+  "signup": {"path": "/signup", "method": "POST", "fields": {"username": "", "password": ""}, "token_from": "token", "id_from": "id"},
+  "login": {"path": "/login", "method": "POST", "fields": {"username": "", "password": ""}, "token_from": "token"},
+  "auth": {"type": "bearer", "header": "Authorization", "scheme": "Bearer "},
+  "resources": [
+    {
+      "name": "note",
+      "create": {"path": "/notes", "method": "POST", "fields": {"text": "MARKER"}},
+      "read": {"path": "/notes/{id}", "method": "GET"},
+      "list": {"path": "/notes", "method": "GET"},
+      "delete": {"path": "/notes/{id}", "method": "DELETE"},
+      "id_from": "id", "owner_field": "owner"
+    }
+  ],
+  "admin": [{"path": "/admin/users", "method": "GET"}],
+  "user_fields": ["username", "password"]
+}

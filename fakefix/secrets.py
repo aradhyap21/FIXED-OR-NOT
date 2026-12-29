@@ -12,6 +12,17 @@ PATTERN = re.compile(
 def find_secrets(text): return PATTERN.findall(text)
 
 
+# A secret written straight into the code: a secret-named thing set to a plain string.
+# This is for looking at an app we check, not for our own keys, so it stays clear of
+# real key shapes (which `find_secrets` catches) and never needs the value itself.
+SECRET_ASSIGN = re.compile(
+    r"(?i)(?:secret|password|passwd|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|token|private[_-]?key)"
+    r"[a-z0-9_]*\s*[:=]\s*(['\"])[^'\"\n]{6,}\1")
+
+
+def hardcoded_secret(text): return bool(SECRET_ASSIGN.search(text))
+
+
 def redact(text): return PATTERN.sub("[key removed]", text)
 
 

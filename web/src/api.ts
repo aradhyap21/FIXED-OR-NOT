@@ -1,4 +1,5 @@
 import demos from './demos.json'
+import webdemos from './webdemos.json'
 
 export type Result = 'held' | 'changed' | 'crashed' | 'broken'
 export type Source = 'ai' | 'you' | 'practice'
@@ -19,7 +20,26 @@ export type Run = {
   works_answer: string | null; fixes: Fix[]; decision: Decision | null; applied: { fix: number; by: 'you' | 'auto'; at: string; undone: boolean } | null
 }
 export type Row = { id: string; kind: 'find' | 'check'; created: string; state: Run['state']; file: string | null; crash: string; fixes: number; held: number; decision: Decision['kind'] | null; applied: boolean }
-export type Status = { docker: 'ready' | 'off' | 'missing' | 'no-image'; ai: boolean; ai_problem: string | null; used: number; limit: number; model: string; folder: string; files: string[] }
+export type Status = { docker: 'ready' | 'off' | 'missing' | 'no-image'; ai: boolean; ai_problem: string | null; used: number; limit: number; model: string; maker: string; folder: string; files: string[]; apps_folder: string; apps: AppRow[] }
+
+// The web-app security check
+export type FindingState = 'open' | 'safe' | 'skipped' | 'error'
+export type Finding = { id: string; title: string; kind: string; severity: string; state: FindingState; detail: string; request: string; response: string }
+export type WebResult = 'held' | 'open' | 'broke-more' | 'cant-run'
+export type WebFix = {
+  n: number; source: 'ai' | 'you' | 'example'; state: 'waiting' | 'asking' | 'testing' | 'done'; result: WebResult | null
+  detail: string; closed: string[]; still: string[]; opened: string[]; diff: string[]; size: number; files: string[]; changes: Record<string, string>
+}
+export type WebDecision = { kind: 'apply' | 'ask' | 'none' | 'scan'; why: 'one' | null; pick: number | null; groups: number[][] }
+export type Baseline = { ok: boolean; error: string | null; findings: Finding[]; open: string[]; app_log: string }
+export type WebRun = {
+  id: string; created: string; state: 'working' | 'done' | 'failed' | 'stopped'; step: 'attacking' | 'fixing'
+  error: { field: string; text: string } | null; app: string | null; example: boolean; model: string | null; auto: boolean
+  baseline: Baseline | null; fixes: WebFix[]; decision: WebDecision | null; applied: { fix: number; by: 'you' | 'auto'; at: string; undone: boolean } | null
+}
+export type WebRow = { id: string; app: string | null; created: string; state: WebRun['state']; open: number; held: number; decision: WebDecision['kind'] | null; applied: boolean }
+export type AppRow = { name: string; mapped: boolean; runtime: string }
+export type NewWeb = { app: string | null; source: 'scan' | 'ai' | 'you' | 'example'; fix?: string; ai?: number; auto?: boolean }
 export type NewRun = { kind: 'find' | 'check'; file: string | null; code: string; crash: string; works: string | null; fix?: string; ai?: number; practice?: DemoName; auto?: boolean; after?: string }
 
 export type DemoName = 'agree' | 'disagree' | 'none'
@@ -30,6 +50,8 @@ export const DEMO_LIST: { name: DemoName; title: string; text: string }[] = [
   { name: 'none', title: 'Every fix fails', text: 'Your file is left alone.' },
 ]
 export const isDemo = (name: string): name is DemoName => name in DEMOS
+
+export const WEB_DEMO = (webdemos as unknown as Record<string, WebRun>).notes
 
 /** The public site can't run code, so it replays recorded tests. The same page on your own computer runs real ones. */
 export const LOCAL = typeof location !== 'undefined' && location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname)
@@ -60,5 +82,14 @@ export const api = {
   apply: (id: string, fix: number) => ask<Run>('POST', `${at(id)}/apply`, { fix }),
   undo: (id: string) => ask<Run>('POST', `${at(id)}/undo`),
   remove: (id: string) => ask<unknown>('DELETE', at(id)),
+  apps: () => ask<{ apps: AppRow[] }>('GET', 'apps').then(r => r.apps),
+  mapPrompt: (name: string) => ask<{ prompt: string }>('GET', `apps/${encodeURIComponent(name)}/map-prompt`).then(r => r.prompt),
+  webruns: () => ask<{ runs: WebRow[] }>('GET', 'webruns').then(r => r.runs),
+  webrun: (id: string) => ask<WebRun>('GET', `webruns/${encodeURIComponent(id)}`),
+  startWeb: (body: NewWeb) => ask<WebRun>('POST', 'webruns', body),
+  stopWeb: (id: string) => ask<WebRun>('POST', `webruns/${encodeURIComponent(id)}/stop`),
+  applyWeb: (id: string, fix: number) => ask<WebRun>('POST', `webruns/${encodeURIComponent(id)}/apply`, { fix }),
+  undoWeb: (id: string) => ask<WebRun>('POST', `webruns/${encodeURIComponent(id)}/undo`),
+  removeWeb: (id: string) => ask<unknown>('DELETE', `webruns/${encodeURIComponent(id)}`),
 }
 export const words = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong. Try again.'

@@ -8,9 +8,14 @@ from .folder import Folder
 from .runs import Runs
 from .sandbox import IMAGE, Docker
 from .server import App
+from .web.folder import AppFolder
+from .web.runs import WebRuns
+from .web.sandbox import IMAGE as WEB_IMAGE, WebSandbox
 
 PAGE = app.ROOT / "web" / "dist" / "index.html"
 DEMO_DATA = app.ROOT / "web" / "src" / "demos.json"
+WEB_DEMO_DATA = app.ROOT / "web" / "src" / "webdemos.json"
+SAMPLE_APP = app.ROOT / "fakefix" / "web" / "samples" / "notes"
 
 
 def docker(*args):
@@ -28,18 +33,21 @@ def build_page():
 
 class Status:
     """What the page needs to know about this computer. Asked often, so Docker is checked at most every 5 seconds."""
-    def __init__(self, folder): self.folder, self.checked, self.docker = folder, 0, "off"
+    def __init__(self, folder, appfolder=None): self.folder, self.appfolder, self.checked, self.docker = folder, appfolder, 0, "off"
 
     def __call__(self):
         if time.monotonic() - self.checked > 5 or not self.checked:
             self.docker = "missing" if not shutil.which("docker") else "off" if not docker("info") else "ready" if docker("image", "inspect", IMAGE) else "no-image"
             self.checked = time.monotonic()
-        limits, names = app.load_limits()
-        try: load_key(app.ROOT); key, why = True, None
+        maker, limits, names = app.setup()
+        try: load_key(app.ROOT, maker); key, why = True, None
         except GuardrailError as e: key, why = False, str(e)
-        used = Client("", limits, app.RESULTS).used_today()
-        return {"docker": self.docker, "ai": key, "ai_problem": why, "used": used, "limit": limits.requests_per_day, "model": names[0],
-                "folder": str(self.folder.path), "files": self.folder.names()}
+        used = Client("", limits, app.RESULTS, maker=maker).used_today()
+        return {"docker": self.docker, "ai": key, "ai_problem": why, "used": used, "limit": limits.requests_per_day,
+                "model": names[0] if names else "", "maker": maker.label,
+                "folder": str(self.folder.path), "files": self.folder.names(),
+                "apps_folder": str(self.appfolder.path) if self.appfolder else "",
+                "apps": self.appfolder.apps() if self.appfolder else []}
 
 
 def connect_ai():
@@ -47,12 +55,12 @@ def connect_ai():
     kept = {}
 
     def ai():
-        limits, names = app.load_limits()
-        key = load_key(app.ROOT)
+        maker, limits, names = app.setup()
+        key = load_key(app.ROOT, maker)
         if kept.get("key") != key:
-            client = Client(key, limits, app.RESULTS)
+            client = Client(key, limits, app.RESULTS, maker=maker)
             found = app.match_models(names, client.models())
-            if not found: raise GuardrailError("NVIDIA offers none of the models in limits.toml. Update the names there.")
+            if not found: raise GuardrailError(f"{maker.label} offers none of the models in limits.toml. Update the names there.")
             kept.update(key=key, client=client, model=found[0])
         return kept["client"], kept["model"]
     return ai
@@ -64,18 +72,23 @@ def start(where, port, open_browser):
     where.mkdir(parents=True, exist_ok=True)
     folder = Folder(where)
     if not any(folder.path.iterdir()): shutil.copy(app.ROOT / "programs" / "price.c", folder.path)
-    status = Status(folder)
+    apps_dir = app.ROOT / "my-apps"
+    appfolder = AppFolder(seed_apps(apps_dir))
+    status = Status(folder, appfolder)
+    ai = connect_ai()
     state = status()["docker"]
     if state in ("missing", "off"): print("Docker isn’t running. You can look around, but tests need it: docker.com/products/docker-desktop")
     elif state == "no-image":
-        print("Downloading the test compiler, about 1.4 GB. This happens once.")
+        print("Downloading the test box, about 1.4 GB in all. This happens once.")
         subprocess.run(["docker", "pull", IMAGE])
+        subprocess.run(["docker", "pull", WEB_IMAGE])
         status.checked = 0
-    runs = Runs(app.RESULTS / "runs", folder, Docker, connect_ai())
-    try: web = App(PAGE.read_text(encoding="utf-8"), runs, folder, status, port)
+    runs = Runs(app.RESULTS / "runs", folder, Docker, ai)
+    webruns = WebRuns(app.RESULTS / "webruns", appfolder, WebSandbox, ai)
+    try: web = App(PAGE.read_text(encoding="utf-8"), runs, folder, status, port, webruns=webruns, appfolder=appfolder)
     except OSError: raise GuardrailError(f"Port {port} is in use. Is the app already open? Or try: python -m fakefix start --port {port + 1}") from None
     link = web.new_link()
-    print(f"\nFixed or Not is running. Your C files: {folder.path}\nOpen this link. It works once:\n\n  {link}\n\nPress Enter for a new link, or Ctrl+C to stop.")
+    print(f"\nFixed or Not is running.\n  Your C files: {folder.path}\n  Your apps:    {appfolder.path}\nOpen this link. It works once:\n\n  {link}\n\nPress Enter for a new link, or Ctrl+C to stop.")
     if open_browser: open_browser(link)
     threading.Thread(target=web.http.serve_forever, daemon=True).start()
     try:
@@ -84,9 +97,42 @@ def start(where, port, open_browser):
             else: print(f"\n  {web.new_link()}\n")
     except KeyboardInterrupt:
         if runs.live: runs.stop(runs.live["id"])
+        if webruns.live: webruns.stop(webruns.live["id"])
         web.http.shutdown()
         print("\nStopped.")
     return 0
+
+
+def seed_apps(apps_dir):
+    """Put a copy of the sample app in the apps folder the first time, so there is something to check."""
+    apps_dir.mkdir(parents=True, exist_ok=True)
+    dest = apps_dir / "sample-notes"
+    if not dest.exists():
+        dest.mkdir()
+        for name in ("app.py", "fixed-or-not.json"):
+            shutil.copy(SAMPLE_APP / name, dest / name)
+    return apps_dir
+
+
+def record_web_demo():
+    """Records one example web check for the public site, which can't run Docker itself.
+
+    Each run plants its own random markers so finding one proves real access. In a saved
+    recording the markers only need to read clearly, so their random tails become "demo".
+    This touches the recording alone, never a real run.
+    """
+    import json, re
+    from .web.runs import WebRuns
+    runs = WebRuns(tempfile.mkdtemp(), None, WebSandbox)
+    id = runs.start(app=None, example=True)
+    while (run := runs.view(id))["state"] == "working": time.sleep(0.3)
+    if run["state"] != "done": raise GuardrailError(f"The web demo failed: {run.get('error')}")
+    text = json.dumps({"notes": run | {"id": "notes", "created": ""}}, indent=1)
+    text = re.sub(r"pw-[0-9a-f]{16}\b", "(hidden)", text)  # a password reads as hidden, never a value
+    text = re.sub(r"-[0-9a-f]{16}\b", "-demo", text)  # other markers read plainly, not random-looking
+    WEB_DEMO_DATA.parent.mkdir(parents=True, exist_ok=True)
+    WEB_DEMO_DATA.write_text(text, encoding="utf-8")
+    print("web demo:", run["decision"]["kind"])
 
 
 def record_demos():
