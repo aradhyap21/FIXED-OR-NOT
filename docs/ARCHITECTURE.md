@@ -37,6 +37,7 @@ flowchart LR
 | `web/sandbox.py` | Builds and runs the app + attacker in one box | The only code that runs the app |
 | `web/appmap.py` | Reads and checks an app's `fixed-or-not.json` | |
 | `web/src` | The page. `api.ts` talks to the server, `run.ts` holds the words, `Form.tsx` and `RunPage.tsx` are the program screens, `AppCheck.tsx` is the app-check screens | |
+| `site/src` | The separate page for the app check, opened with `start --site` and published at `/check/`. It uses `web/src/api.ts` and the same requests | Holds no rules of its own about what a fix may do |
 
 ## The API
 

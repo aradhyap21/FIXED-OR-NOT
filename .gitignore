@@ -12,5 +12,6 @@ __pycache__/
 .DS_Store
 my-programs/
 results/runs/
+results/webruns/
 .coverage
 my-apps/

@@ -16,6 +16,8 @@ python -m fakefix start
 
 The terminal prints a private link that works once. The first start downloads a compiler of about 1.4 GB.
 
+To check a web app instead, add `--site` to the last command. It opens on a page of its own, from `site/`.
+
 Put your `.c` files in `my-programs/`, or use another folder with `--folder path`. A sample, `price.c`, is there to begin with.
 
 ## What it does

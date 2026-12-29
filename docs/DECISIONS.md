@@ -48,3 +48,12 @@
 | Same 260 or so inputs for every patch | Fair comparison between patches | A lucky patch could pass all of them |
 | Pick the model on three bugs that are also in the full run | Saves calls | Slightly flatters the chosen model |
 | Static game | Free, simple and safe | Reviews move by file |
+
+## The separate page
+
+| Decision | Why | Cost |
+| --- | --- | --- |
+| The web-app check gets its own frontend in `site/`, apart from the practice game | People who want to check an app shouldn't have to walk through a game about C programs | Two pages to build and test |
+| Every break-in is a door | Open or shut can be seen without knowing any security words, and the same ten doors can be compared before and after a fix | A long list of break-ins needs several rows of doors |
+| It shares `api.ts` and the recording with `web/` | One description of the server, so the two can't drift apart | A change there must pass both sets of tests |
+| `start --site` serves it at the same address | No new address for the server, and the same sign-in and rules | One page at a time |

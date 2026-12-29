@@ -5,6 +5,11 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 14 }  # most hijacked releases are found within days
     groups: { all: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /site
+    schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
+    groups: { all: { patterns: ["*"] } }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
