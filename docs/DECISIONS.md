@@ -18,6 +18,19 @@
 | The public site plays recordings | It can't run code safely | Visitors can't test their own |
 | One serif typeface and one icon set | Calm and consistent, and easy to read | Less variety |
 
+## The web-app check
+
+| Decision | Why | Cost |
+| --- | --- | --- |
+| Two made-up users attack a sealed copy of the app | The only honest way to know a hole is real is to go through it, so a user reads another user's data for real, with a secret marker to prove it | We have to drive the app like a user, which needs a small map of it |
+| The app and the attacker run in one box with no internet | Every try stays on `127.0.0.1` inside the box, so nothing can reach out and installing packages can't phone home | Only apps that need no network to start can be checked |
+| Each fix gets its own fresh copy, then every attack runs again | A fix that closes one hole can open another, so we re-run all of them and watch what the first crash did to the rest | Slower than testing once |
+| Put a fix in only when two different fixes agree, else ask | One fix could be wrong in a way we can't see; two that agree are strong evidence. If only one holds, a person reads it | Needs at least two fixes to act on its own |
+| Claude writes the fixes now, with a switch to change later | Claude is set up and strong at this; the one place a model is named is behind a switch, so moving to another is a setting, not a rewrite | One provider's quirks to handle first |
+| The model only ever returns text; our attacks judge it | A model could be talked into a bad fix, so its answer never decides or reaches a tool | The model can't be trusted to grade itself, which is the point |
+| An app's map lives in a small `fixed-or-not.json` in its folder | It's read once and checked, and the person can write it by hand or paste a prompt into their own tool | One file to add per app |
+| Python sample app, Node support later | The sample runs with only Python's standard library, so the whole check runs with nothing to install | Node apps wait |
+
 ## The practice game and checks
 
 | Decision | Why | Cost |

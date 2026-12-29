@@ -14,6 +14,7 @@
 
 | Found | Bug | Fix | Test |
 | --- | --- | --- | --- |
+| 29 Dec 2026 | An app map with no `resources` listed made the check crash while reading it | The map reader now fills in an empty list instead of reading a key that isn't there | `test_web_runs.py` |
 | 23 Dec 2026 | A tested program could write to its own result files and fake a pass | Programs run as a different user from the compiler and can't reach the results | `test_sandbox.py` |
 | 23 Dec 2026 | Two tests saved in the same second could be sorted wrongly, so the newest was forgotten | Times are saved to the millisecond | `test_old_runs_are_forgotten_but_not_ones_that_can_be_undone` |
 | 23 Dec 2026 | Practice buttons and tabs could wrap or overflow at 320 px | New layout, checked at 320, 390 and 1280 px | Browser check in [CHECKLIST.md](CHECKLIST.md) |

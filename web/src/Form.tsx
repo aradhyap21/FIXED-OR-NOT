@@ -87,7 +87,7 @@ export function Form({ kind, status }: { kind: 'find' | 'check'; status: Status 
           {problem('works') || <small>We make sure this stays the same.</small>}</div>
         {find && <fieldset className="field"><legend>Whose fixes?</legend>
           <Pick name="source" on={d.source === 'ai'} disabled={!LOCAL || !status?.ai} pick={() => set({ source: 'ai' })} title="Ask an AI for 4"
-            text={!LOCAL ? 'Works in the app on your computer.' : status?.ai ? `Sends this program to NVIDIA. ${status.used} of ${status.limit} calls used today.` : <>Needs a free key. <a href="#setup">Set it up</a></>} />
+            text={!LOCAL ? 'Works in the app on your computer.' : status?.ai ? `Sends this program to ${status.maker}. ${status.used} of ${status.limit} calls used today.` : <>Needs a key. <a href="#setup">Set it up</a></>} />
           <Pick name="source" on={d.source === 'you'} disabled={!LOCAL} pick={() => set({ source: 'you' })} title="Use mine" text={LOCAL ? 'Stays on this computer.' : 'Works in the app on your computer.'} />
           {d.source === 'you' && LOCAL && <Fixed value={d.fix} label="Your fix" set={fix => set({ fix })}>{problem('fix')}</Fixed>}
           <Pick name="source" on={d.source === 'example'} pick={() => set({ source: 'example' })} title="Show me an example" text="Uses price.c and fixes we wrote." />

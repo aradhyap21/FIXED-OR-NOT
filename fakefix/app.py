@@ -3,7 +3,7 @@ import json, re, time, tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 from .checks import STAGES, check, extract_code, inputs_for, make_diff, reference_outputs, show
-from .client import GuardrailError, Limits
+from .client import GuardrailError, Limits, provider
 from .secrets import redact
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -12,9 +12,17 @@ VERDICTS = {"real", "fake", "broken"}
 PICK_BUGS = ["image-size", "stale-header", "deleted-note"]
 
 
-def load_limits(path=ROOT / "limits.toml"):
+def setup(path=ROOT / "limits.toml"):
+    """Returns (maker, limits, model names) from the config: who writes fixes and the guardrails."""
     d = tomllib.loads(Path(path).read_text(encoding="utf-8"))
-    return Limits(**d["limits"]), d["models"]["candidates"]
+    maker = provider((d.get("maker") or {}).get("use", "claude"))
+    names = (d.get("models", {}).get(maker.name, {}) or {}).get("candidates", [])
+    return maker, Limits(**d["limits"]), names
+
+
+def load_limits(path=ROOT / "limits.toml"):
+    _, limits, names = setup(path)
+    return limits, names
 
 
 def save(path, data):

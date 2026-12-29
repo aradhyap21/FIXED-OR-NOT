@@ -11,6 +11,10 @@ from .fixer import MAX_CODE, MAX_FIXES, MAX_LINE
 from .folder import FileProblem
 from .demos import DEMOS
 from .runs import Busy
+from .web import fixer as webfixer
+from .web.appmap import MapProblem, map_prompt
+from .web.folder import AppProblem
+from .web.runs import MAX_FIXES as MAX_WEB_FIXES
 
 MAX_BODY = 4 * MAX_CODE
 SESSION_SECONDS = 12 * 3600
@@ -47,6 +51,11 @@ NEW_RUN = {
     "works": (line(MAX_LINE), None), "fix": (block(MAX_CODE), None), "ai": (whole(0, MAX_FIXES), 0),
     "practice": (one_of(*DEMOS), None), "auto": (yes_no, False), "after": (line(16, 16), None)}
 
+MAX_APP_PASTE = 4 * MAX_CODE
+NEW_WEB_RUN = {
+    "app": (line(64, 1), None), "source": (one_of("scan", "ai", "you", "example"), ...),
+    "fix": (block(MAX_APP_PASTE), None), "ai": (whole(0, MAX_WEB_FIXES), 0), "auto": (yes_no, False)}
+
 
 def content_policy(html):
     """Only the scripts and styles that were built into the page may run. Injected ones have a different hash."""
@@ -57,10 +66,11 @@ def content_policy(html):
 
 
 class App:
-    def __init__(self, page, runs, folder, status, port=0):
+    def __init__(self, page, runs, folder, status, port=0, webruns=None, appfolder=None):
         self.page = page.encode("utf-8")
         self.policy = content_policy(page)
         self.runs, self.folder, self.status = runs, folder, status
+        self.webruns, self.appfolder = webruns, appfolder
         self.sessions, self.codes, self.posts, self.lock = {}, {}, [], threading.Lock()
         app = self
 
@@ -154,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
         except Refused as e: self._send(e.status, {"error": str(e), "field": e.field})
         except Busy as e: self._send(409, {"error": str(e), "field": None})
         except FileProblem as e: self._send(409, {"error": str(e), "field": "file"})
+        except AppProblem as e: self._send(409, {"error": str(e), "field": "app"})
+        except MapProblem as e: self._send(400, {"error": str(e), "field": "map"})
         except (BrokenPipeError, ConnectionResetError, TimeoutError): self.close_connection = True
         except Exception as e:
             print(f"Unexpected problem: {type(e).__name__}")
@@ -198,7 +210,44 @@ class Handler(BaseHTTPRequestHandler):
                 found(runs.undo(id))
                 return runs.view(id)
             case "DELETE", ["api", "runs", id]: return {"deleted": found(runs.delete(id))}
+            case "GET", ["api", "apps"]:
+                return {"apps": self.app.appfolder.apps() if self.app.appfolder else []}
+            case "GET", ["api", "apps", name, "map-prompt"]:
+                files = self.app.appfolder.read(unquote(name))[0]
+                return {"prompt": map_prompt(files)}
+            case "GET", ["api", "webruns"]: return {"runs": self._web().all()}
+            case "GET", ["api", "webruns", id]: return found(self._web().view(id))
+            case "POST", ["api", "webruns"]:
+                b = fields(self._body(), NEW_WEB_RUN)
+                return self._start_web(b)
+            case "POST", ["api", "webruns", id, "stop"]:
+                fields(self._body(), {}); found(self._web().stop(id)); return self._web().view(id)
+            case "POST", ["api", "webruns", id, "apply"]:
+                n = fields(self._body(), {"fix": (whole(1, MAX_WEB_FIXES + 1), ...)})["fix"]
+                found(self._web().apply(id, n)); return self._web().view(id)
+            case "POST", ["api", "webruns", id, "undo"]:
+                fields(self._body(), {}); found(self._web().undo(id)); return self._web().view(id)
+            case "DELETE", ["api", "webruns", id]: return {"deleted": found(self._web().delete(id))}
         raise Refused(404, "Not found.")
+
+    def _web(self):
+        if not self.app.webruns: raise Refused(404, "Not found.")
+        return self.app.webruns
+
+    def _start_web(self, b):
+        web = self._web()
+        if b["source"] == "example":
+            return web.view(web.start(app=None, example=True))
+        if not b["app"]: raise Refused(400, "Choose an app first.", "app")
+        if b["source"] == "scan":
+            return web.view(web.start(app=b["app"], scan=True))
+        if b["source"] == "ai":
+            return web.view(web.start(app=b["app"], ai=b["ai"] or 2, auto=b["auto"]))
+        if not b["fix"]: raise Refused(400, "Paste your fixed files.", "fix")
+        files = self.app.appfolder.read(b["app"])[0]
+        changes = webfixer.parse_fix(b["fix"], files)
+        if not changes: raise Refused(400, "No complete files found. Use a line “FILE: path” then the whole file.", "fix")
+        return web.view(web.start(app=b["app"], fix=changes, auto=b["auto"]))
 
     def do_GET(self): self._handle("GET")
     def do_POST(self): self._handle("POST")

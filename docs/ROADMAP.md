@@ -12,6 +12,23 @@ Ordered by what we most need to learn. There are no dates, because the next step
 | App | Tries several fixes on copies, compares them, and applies one with Undo |
 | Website | Live at [aradhyap21.github.io/FIXED-OR-NOT](https://aradhyap21.github.io/FIXED-OR-NOT/) |
 | Stronger evidence | Extreme values run on every bug, dots work by keyboard, and people can say why |
+| App check | A real web app is checked the same way: two users break into a sealed copy, fixes are tested one by one, and one is applied only when two agree |
+
+## What the app check looks for now
+
+It drives a real app and proves each hole by going through it. Covered today:
+
+| Hole | How it's shown |
+| --- | --- |
+| One user reads another's data | Ben opens and deletes Ann's note |
+| No sign-in needed | A stranger reads a note with no login |
+| Admin page left open | A normal user reaches `/admin/users` |
+| Secret in the code | A key is found by reading the files, and leaks in an answer |
+| Make yourself an admin at sign-up | An extra `role` field is accepted |
+| Database trick through a login | A made-up login string signs in |
+| Any website trusted | A fake site reads signed-in answers |
+
+Still to add, in the order the holes hurt most: broken links in a chain of requests, file uploads that run, too much power given to an AI step, and the rest of the list in [CONSTRAINTS.md](CONSTRAINTS.md). Each needs a safe way to show it inside the sealed box.
 
 ## Now: is the problem real, and does anyone care?
 

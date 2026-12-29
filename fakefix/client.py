@@ -1,13 +1,14 @@
-"""The only code that touches the API key. Every model call goes through Client.chat()."""
+"""The only code that touches the API key. Every model call goes through Client.chat().
+
+Two makers of fixes are supported. Claude is the default. NVIDIA is a switch, set in limits.toml.
+A key is only ever sent to that one maker's own address, and nowhere else.
+"""
 import json, os, subprocess, time, urllib.error, urllib.request
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 from .secrets import find_secrets, redact
-
-HOST = "integrate.api.nvidia.com"
-BASE_URL = f"https://{HOST}/v1"
 
 
 class GuardrailError(Exception):
@@ -33,20 +34,95 @@ class Reply:
     cut_off: bool
 
 
-def load_key(root="."):
+class Claude:
+    """Anthropic's Claude. The key goes only to api.anthropic.com."""
+    name = "claude"
+    label = "Claude"
+    host = "api.anthropic.com"
+    base_url = f"https://{host}"
+    key_env = "ANTHROPIC_API_KEY"
+    key_prefix = "sk-ant-"
+    key_help = "Get a key at console.anthropic.com, then put it after ANTHROPIC_API_KEY= in .env"
+    version = "2026-10-21"
+
+    def auth(self, key):
+        # A beta header lets a refused request fall back to another Claude model in the same call.
+        return {"x-api-key": key, "anthropic-version": self.version, "anthropic-beta": "server-side-fallback-2026-07-01"}
+
+    def chat(self, model, prompt, limits):
+        return "/v1/messages", {
+            "model": model, "max_tokens": limits.max_output_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+            "output_config": {"effort": "high"}, "fallbacks": "default"}
+
+    def reply(self, d):
+        if d.get("stop_reason") == "refusal":
+            raise GuardrailError("Claude declined to answer this one. Try your own fix, or a different program.")
+        blocks = d.get("content")
+        if not isinstance(blocks, list): raise GuardrailError("Claude sent an answer in an unexpected format.")
+        text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+        use = d.get("usage") or {}
+        return Reply(text, use.get("input_tokens", 0), use.get("output_tokens", 0), d.get("stop_reason") == "max_tokens")
+
+    def model_list(self, d): return sorted(m["id"] for m in d.get("data", []))
+    models_path = "/v1/models"
+
+
+class Nvidia:
+    """NVIDIA's hosted models. The key goes only to integrate.api.nvidia.com."""
+    name = "nvidia"
+    label = "NVIDIA"
+    host = "integrate.api.nvidia.com"
+    base_url = f"https://{host}/v1"
+    key_env = "NVIDIA_API_KEY"
+    key_prefix = "nvapi-"
+    key_help = "Get a free key at build.nvidia.com, then put it after NVIDIA_API_KEY= in .env"
+
+    def auth(self, key): return {"Authorization": "Bearer " + key}
+
+    def chat(self, model, prompt, limits):
+        return "/chat/completions", {
+            "model": model, "messages": [{"role": "user", "content": prompt}],
+            "temperature": limits.temperature, "max_tokens": limits.max_output_tokens}
+
+    def reply(self, d):
+        try: choice = d["choices"][0]
+        except (KeyError, IndexError, TypeError): raise GuardrailError("NVIDIA sent an answer in an unexpected format.") from None
+        use = d.get("usage") or {}
+        return Reply(choice["message"].get("content") or "", use.get("prompt_tokens", 0),
+                     use.get("completion_tokens", 0), choice.get("finish_reason") == "length")
+
+    def model_list(self, d): return sorted(m["id"] for m in d["data"])
+    models_path = "/models"
+
+
+PROVIDERS = {"claude": Claude, "nvidia": Nvidia}
+
+
+def provider(name="claude"):
+    maker = PROVIDERS.get(name)
+    if not maker: raise GuardrailError(f"Unknown fix maker “{name}”. Use claude or nvidia in limits.toml.")
+    return maker()
+
+
+def load_key(root=".", maker=None):
+    """Reads the key for one maker from the environment or .env, and checks it will not be uploaded."""
+    maker = maker or Claude()
     root = Path(root)
-    key, env = os.environ.get("NVIDIA_API_KEY", ""), root / ".env"
+    key, env = os.environ.get(maker.key_env, ""), root / ".env"
+    from_env = bool(key)
     if not key and env.exists():
         for line in env.read_text(encoding="utf-8-sig").splitlines():
-            name, _, value = line.partition("=")
-            if name.strip() == "NVIDIA_API_KEY": key = value.strip().strip("\"'")
-        if key.startswith("nvapi-"):
-            in_git = subprocess.run(["git", "-C", str(root), "rev-parse"], capture_output=True).returncode == 0
-            if in_git and subprocess.run(["git", "-C", str(root), "check-ignore", "-q", ".env"]).returncode != 0:
-                raise GuardrailError("Git would upload .env. Add .env to .gitignore, then try again.")
-            if os.name == "posix": env.chmod(0o600)
-    if not key.startswith("nvapi-") or len(key) < 30:
-        raise GuardrailError("No NVIDIA key found. Copy .env.example to .env and put your key after NVIDIA_API_KEY=")
+            field, _, value = line.partition("=")
+            if field.strip() == maker.key_env: key = value.strip().strip("\"'")
+    looks_real = key.startswith(maker.key_prefix) and len(key) >= 30
+    if looks_real and not from_env and env.exists():
+        in_git = subprocess.run(["git", "-C", str(root), "rev-parse"], capture_output=True).returncode == 0
+        if in_git and subprocess.run(["git", "-C", str(root), "check-ignore", "-q", ".env"]).returncode != 0:
+            raise GuardrailError("Git would upload .env. Add .env to .gitignore, then try again.")
+        if os.name == "posix": env.chmod(0o600)
+    if not looks_real:
+        raise GuardrailError(f"No {maker.label} key found. {maker.key_help}")
     return key
 
 
@@ -55,11 +131,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Client:
-    def __init__(self, key, limits, state_dir="results", base_url=BASE_URL, sleep=time.sleep, _test_host=False):
+    def __init__(self, key, limits, state_dir="results", base_url=None, sleep=time.sleep, _test_host=False, maker=None):
+        self.maker = maker or Nvidia()
+        base_url = base_url or self.maker.base_url
         url = urlparse(base_url)
-        if not _test_host and (url.scheme, url.hostname) != ("https", HOST):
-            raise GuardrailError(f"The key may only be sent to https://{HOST}")
-        self._auth = lambda: "Bearer " + key  # a closure, so printing the client cannot show the key
+        if not _test_host and (url.scheme, url.hostname) != ("https", self.maker.host):
+            raise GuardrailError(f"The key may only be sent to https://{self.maker.host}")
+        self._auth = lambda: self.maker.auth(key)  # a closure, so printing the client cannot show the key
         self.limits, self.base_url, self.sleep = limits, base_url.rstrip("/"), sleep
         self.dir = Path(state_dir)
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -92,33 +170,27 @@ class Client:
         data = json.dumps(body).encode() if body else None
         for attempt in range(self.limits.max_retries + 1):
             self._admit()
-            req = urllib.request.Request(self.base_url + path, data, {
-                "Authorization": self._auth(), "Content-Type": "application/json", "Accept": "application/json"})
+            headers = {"Content-Type": "application/json", "Accept": "application/json", **self._auth()}
+            req = urllib.request.Request(self.base_url + path, data, headers)
             wait = min(60, 5 * 2 ** attempt)
             try:
                 with self._open(req, timeout=self.limits.timeout_seconds) as r: return json.load(r)
             except urllib.error.HTTPError as e:
                 detail = redact(e.read(2000).decode("utf-8", "replace"))[:300]
-                if e.code in (401, 403): raise GuardrailError(f"NVIDIA rejected the key ({e.code}). Create a new one on build.nvidia.com.") from None
-                if e.code != 429 and e.code < 500: raise GuardrailError(f"NVIDIA refused the request ({e.code}): {detail}") from None
+                if e.code in (401, 403): raise GuardrailError(f"{self.maker.label} rejected the key ({e.code}). {self.maker.key_help}") from None
+                if e.code != 429 and e.code < 500: raise GuardrailError(f"{self.maker.label} refused the request ({e.code}): {detail}") from None
                 problem = f"error {e.code}"
                 after = e.headers.get("Retry-After", "")
                 if after.isdigit(): wait = min(300, int(after))
             except (OSError, ValueError) as e:
                 problem = redact(str(e))[:200]
             if attempt < self.limits.max_retries: self.sleep(wait)
-        raise GuardrailError(f"NVIDIA did not answer after {self.limits.max_retries + 1} tries ({problem}). Saved results are safe; run again to continue.")
+        raise GuardrailError(f"{self.maker.label} did not answer after {self.limits.max_retries + 1} tries ({problem}). Saved results are safe; run again to continue.")
 
-    def models(self): return sorted(m["id"] for m in self._call("/models")["data"])
+    def models(self): return self.maker.model_list(self._call(self.maker.models_path))
 
     def chat(self, model, prompt):
         if find_secrets(prompt): raise GuardrailError("Not sent: the prompt contains something that looks like a secret.")
         if len(prompt) > self.limits.max_prompt_chars: raise GuardrailError("Not sent: the prompt is too long.")
-        d = self._call("/chat/completions", {
-            "model": model, "messages": [{"role": "user", "content": prompt}],
-            "temperature": self.limits.temperature, "max_tokens": self.limits.max_output_tokens})
-        try: choice = d["choices"][0]
-        except (KeyError, IndexError, TypeError): raise GuardrailError("NVIDIA sent an answer in an unexpected format.") from None
-        use = d.get("usage") or {}
-        return Reply(choice["message"].get("content") or "", use.get("prompt_tokens", 0),
-                     use.get("completion_tokens", 0), choice.get("finish_reason") == "length")
+        path, body = self.maker.chat(model, prompt, self.limits)
+        return self.maker.reply(self._call(path, body))
