@@ -13,6 +13,7 @@ from .web.runs import WebRuns
 from .web.sandbox import IMAGE as WEB_IMAGE, WebSandbox
 
 PAGE = app.ROOT / "web" / "dist" / "index.html"
+SITE = app.ROOT / "site" / "dist" / "index.html"  # the web-app check on its own, with its own look
 DEMO_DATA = app.ROOT / "web" / "src" / "demos.json"
 WEB_DEMO_DATA = app.ROOT / "web" / "src" / "webdemos.json"
 SAMPLE_APP = app.ROOT / "fakefix" / "web" / "samples" / "notes"
@@ -23,12 +24,12 @@ def docker(*args):
     except (OSError, subprocess.TimeoutExpired): return False
 
 
-def build_page():
+def build_page(page):
     npm = shutil.which("npm")
     if not npm: raise GuardrailError("The web page isn’t built yet, and npm is missing. Install Node 22 from nodejs.org, then start again.")
     print("Building the web page. This happens once.")
     for step in (["ci"], ["run", "build"]):
-        if subprocess.run([npm, *step], cwd=PAGE.parent.parent).returncode: raise GuardrailError(f"npm {' '.join(step)} failed. The reason is above.")
+        if subprocess.run([npm, *step], cwd=page.parent.parent).returncode: raise GuardrailError(f"npm {' '.join(step)} failed. The reason is above.")
 
 
 class Status:
@@ -66,9 +67,9 @@ def connect_ai():
     return ai
 
 
-def start(where, port, open_browser):
+def start(where, port, open_browser, page=PAGE):
     if sys.platform != "win32" and hasattr(sys.stdout, "reconfigure"): sys.stdout.reconfigure(line_buffering=True)
-    if not PAGE.exists(): build_page()
+    if not page.exists(): build_page(page)
     where.mkdir(parents=True, exist_ok=True)
     folder = Folder(where)
     if not any(folder.path.iterdir()): shutil.copy(app.ROOT / "programs" / "price.c", folder.path)
@@ -85,7 +86,7 @@ def start(where, port, open_browser):
         status.checked = 0
     runs = Runs(app.RESULTS / "runs", folder, Docker, ai)
     webruns = WebRuns(app.RESULTS / "webruns", appfolder, WebSandbox, ai)
-    try: web = App(PAGE.read_text(encoding="utf-8"), runs, folder, status, port, webruns=webruns, appfolder=appfolder)
+    try: web = App(page.read_text(encoding="utf-8"), runs, folder, status, port, webruns=webruns, appfolder=appfolder)
     except OSError: raise GuardrailError(f"Port {port} is in use. Is the app already open? Or try: python -m fakefix start --port {port + 1}") from None
     link = web.new_link()
     print(f"\nFixed or Not is running.\n  Your C files: {folder.path}\n  Your apps:    {appfolder.path}\nOpen this link. It works once:\n\n  {link}\n\nPress Enter for a new link, or Ctrl+C to stop.")

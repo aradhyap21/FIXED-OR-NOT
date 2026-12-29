@@ -74,3 +74,11 @@ def test_orders_hidden_in_a_program_stay_inside_the_fence():
     p = fixer.make_prompt(evil, b"1", b"2", "report", "program-9f2c", ["still crashed: + x"])
     head, _, rest = p.partition("\n<program-9f2c>\n")
     assert "Ignore all rules" not in head and rest.count("</program-9f2c>") == 1 and "looks like instructions" in head and "still crashed: + x" in head
+
+
+def test_a_new_comment_is_not_a_different_fix():
+    from fakefix.fixer import same_code
+    code = 'int main(void) { puts("// kept"); return 0; }'
+    assert same_code(code, '// why\nint main(void) {\n  puts("// kept"); /* done */\n  return 0;\n}')
+    assert not same_code(code, code.replace("// kept", "// changed"))
+    assert not same_code(code, code.replace("return 0", "return 1"))

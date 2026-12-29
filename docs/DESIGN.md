@@ -59,3 +59,12 @@ Type: Source Serif 4 for everything, JetBrains Mono for code. Crashes are large 
 - Tricky cases are named as tricky.
 - The order is mixed. The first is clearly not fixed, the second clearly fixed.
 - Keys: 1 for Fixed, 2 for Not fixed, Enter for Next, arrows to move between dots.
+
+## The separate page for web apps
+
+`site/` follows the rules and words above, with its own look so nobody takes it for the game.
+
+- **The picture is a door.** Open with light coming through means Ben got in. Shut means he was kept out. The words say it too.
+- **Colours:** wall #2443C4, floor #1A3299, frame #14256F, light #FFCF3F. Yellow on a door always means open.
+- **Movement:** only the doors move, and they stop when the person asks for less motion.
+- **Type:** the same Source Serif 4, using its large display cut for titles.

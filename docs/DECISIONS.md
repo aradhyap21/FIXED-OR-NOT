@@ -25,7 +25,7 @@
 | Two made-up users attack a sealed copy of the app | The only honest way to know a hole is real is to go through it, so a user reads another user's data for real, with a secret marker to prove it | We have to drive the app like a user, which needs a small map of it |
 | The app and the attacker run in one box with no internet | Every try stays on `127.0.0.1` inside the box, so nothing can reach out and installing packages can't phone home | Only apps that need no network to start can be checked |
 | Each fix gets its own fresh copy, then every attack runs again | A fix that closes one hole can open another, so we re-run all of them and watch what the first crash did to the rest | Slower than testing once |
-| Put a fix in only when two different fixes agree, else ask | One fix could be wrong in a way we can't see; two that agree are strong evidence. If only one holds, a person reads it | Needs at least two fixes to act on its own |
+| Put a fix in only when two different fixes agree, else ask | One fix could be wrong in a way we can't see; two that agree are strong evidence. If only one holds, a person reads it | Needs at least two fixes to act on its own. Fixes that differ only in comments or layout count as one. For apps, "agree" means both closed every hole: their other answers aren't compared yet |
 | Claude writes the fixes now, with a switch to change later | Claude is set up and strong at this; the one place a model is named is behind a switch, so moving to another is a setting, not a rewrite | One provider's quirks to handle first |
 | The model only ever returns text; our attacks judge it | A model could be talked into a bad fix, so its answer never decides or reaches a tool | The model can't be trusted to grade itself, which is the point |
 | An app's map lives in a small `fixed-or-not.json` in its folder | It's read once and checked, and the person can write it by hand or paste a prompt into their own tool | One file to add per app |
@@ -48,3 +48,12 @@
 | Same 260 or so inputs for every patch | Fair comparison between patches | A lucky patch could pass all of them |
 | Pick the model on three bugs that are also in the full run | Saves calls | Slightly flatters the chosen model |
 | Static game | Free, simple and safe | Reviews move by file |
+
+## The separate page
+
+| Decision | Why | Cost |
+| --- | --- | --- |
+| The web-app check gets its own frontend in `site/`, apart from the practice game | People who want to check an app shouldn't have to walk through a game about C programs | Two pages to build and test |
+| Every break-in is a door | Open or shut can be seen without knowing any security words, and the same ten doors can be compared before and after a fix | A long list of break-ins needs several rows of doors |
+| It shares `api.ts` and the recording with `web/` | One description of the server, so the two can't drift apart | A change there must pass both sets of tests |
+| `start --site` serves it at the same address | No new address for the server, and the same sign-in and rules | One page at a time |

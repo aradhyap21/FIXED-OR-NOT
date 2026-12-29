@@ -18,6 +18,5 @@ def sample_map(): return normalize(json.loads((SAMPLE / "fixed-or-not.json").rea
 
 
 def example_fixes():
-    good = (SAMPLE / "fixes" / "fixed.py").read_text(encoding="utf-8")
-    return [{"source": "example", "changes": {"app.py": good}},
-            {"source": "example", "changes": {"app.py": good + "\n# checked and kept\n"}}]
+    """One checks who is asking in the code, the other lets the database hand over only what they may see."""
+    return [{"source": "example", "changes": {"app.py": (SAMPLE / "fixes" / name).read_text(encoding="utf-8")}} for name in ("fixed.py", "fixed_in_the_database.py")]

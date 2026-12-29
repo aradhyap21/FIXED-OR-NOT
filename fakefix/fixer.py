@@ -3,7 +3,7 @@
 Unlike checks.py there is no known correct fix here. The original program is the reference:
 wherever it worked before, a fix must give the same answer.
 """
-import difflib, hashlib
+import difflib, hashlib, re
 from dataclasses import dataclass
 from .bugs import Bug
 from .checks import CHEATS, inputs_for, make_diff, report, show
@@ -31,7 +31,13 @@ def parse_typed(text):
     return bytes(out)
 
 
-def same_code(a, b): return a.split() == b.split()
+C_COMMENT = re.compile(r'("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')|//[^\n]*|/\*.*?\*/', re.S)
+
+
+def same_code(a, b):
+    """The same apart from comments and layout. Two of those are one fix, not two that agree."""
+    bare = lambda code: C_COMMENT.sub(lambda m: m.group(1) or " ", code).split()
+    return bare(a) == bare(b)
 
 
 def build_error(log):

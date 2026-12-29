@@ -28,7 +28,7 @@ export type Finding = { id: string; title: string; kind: string; severity: strin
 export type WebResult = 'held' | 'open' | 'broke-more' | 'cant-run'
 export type WebFix = {
   n: number; source: 'ai' | 'you' | 'example'; state: 'waiting' | 'asking' | 'testing' | 'done'; result: WebResult | null
-  detail: string; closed: string[]; still: string[]; opened: string[]; diff: string[]; size: number; files: string[]; changes: Record<string, string>
+  detail: string; closed: string[]; still: string[]; opened: string[]; findings?: Finding[]; diff: string[]; size: number; files: string[]; changes: Record<string, string>
 }
 export type WebDecision = { kind: 'apply' | 'ask' | 'none' | 'scan'; why: 'one' | null; pick: number | null; groups: number[][] }
 export type Baseline = { ok: boolean; error: string | null; findings: Finding[]; open: string[]; app_log: string }
