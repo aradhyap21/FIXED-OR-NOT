@@ -4,7 +4,7 @@ A fix is a set of whole files to put in place of the ones there now. It is run o
 of the app, and all the same breaks are tried again. A fix only counts when every break it was
 meant to close reads as safe, nothing that was safe before has opened, and the app still runs.
 """
-import difflib, re
+import ast, difflib, re
 from dataclasses import dataclass, field
 from pathlib import Path
 from ..secrets import find_secrets, hardcoded_secret
@@ -99,6 +99,35 @@ def change_size(old_files, new_files):
     return total
 
 
+STRING = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`'
+SLASHES, HASHES, DASHES, TAGS = r"//[^\n]*|/\*.*?\*/", r"#[^\n]*", r"--[^\n]*", r"<!--.*?-->"
+COMMENTS = {**dict.fromkeys((".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs", ".go", ".java", ".css"), SLASHES), ".php": f"{SLASHES}|{HASHES}",
+            **dict.fromkeys((".py", ".rb", ".yml", ".yaml", ".toml", ".sh", ".env"), HASHES), ".sql": f"{DASHES}|/\\*.*?\\*/", ".html": TAGS}
+
+
+def bare(rel, data):
+    """What a file does, without comments or layout. If unsure it says "the same", because then a person decides."""
+    text = as_text(data)
+    if text is None: return data
+    kind = Path(rel).suffix.lower()
+    if kind == ".py":
+        try: tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError, MemoryError): pass
+        else:
+            for node in ast.walk(tree):  # a text on its own line does nothing, so it is only a comment
+                if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    node.body = [x for x in node.body if not (isinstance(x, ast.Expr) and isinstance(x.value, ast.Constant) and isinstance(x.value.value, str))]
+            return ast.dump(tree)
+    if kind in COMMENTS: text = re.sub(f"({STRING})|{COMMENTS[kind]}", lambda m: m.group(1) or "", text, flags=re.S)
+    return "".join(text.split())
+
+
+def same_fix(base, a, b):
+    """Two fixes are one fix if the app they leave behind differs only in comments or layout."""
+    x, y = apply_changes(base.files, a), apply_changes(base.files, b)
+    return all(as_text(x[r]) == as_text(y[r]) or bare(r, x[r]) == bare(r, y[r]) for r in x)
+
+
 def diff_of(old_files, new_files):
     """A short, readable diff across the files a fix changes."""
     out = []
@@ -139,14 +168,14 @@ def try_fix(base, changes, sandbox, seed=None):
 
 
 def decide(base, fixes):
-    """apply: two different fixes closed every hole with no new ones. ask: only one did, or they differ. none: nothing held."""
+    """apply: two different fixes closed every hole with no new ones. A changed comment is not a different fix. ask: only one did, or they differ. none: nothing held."""
     held = [f for f in fixes if f["result"] == "held"]
     if not held: return {"kind": "none", "why": None, "pick": None, "groups": []}
     distinct = []
     for f in held:
-        if not any(f["changes"] == g["changes"] for g in distinct): distinct.append(f)
+        if not any(same_fix(base, f["changes"], g["changes"]) for g in distinct): distinct.append(f)
     best = min(held, key=lambda f: (f["size"], f["n"]))
-    groups = [[g["n"] for g in held if g["changes"] == d["changes"]] for d in distinct]
+    groups = [[g["n"] for g in held if same_fix(base, g["changes"], d["changes"])] for d in distinct]
     if len(distinct) >= 2:
         return {"kind": "apply", "why": None, "pick": best["n"], "groups": groups}
     return {"kind": "ask", "why": "one", "pick": best["n"], "groups": groups}

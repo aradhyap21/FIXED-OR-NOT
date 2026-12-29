@@ -14,6 +14,7 @@
 
 | Found | Bug | Fix | Test |
 | --- | --- | --- | --- |
+| 29 Dec 2026 | Two fixes that differed only in a comment counted as two fixes that agree, so a fix with nothing to back it up could be put in by itself | Comments and layout are left out before fixes are compared, for apps and for C programs. If unsure, they count as one, and you decide. The recorded example now has two fixes that work in different ways | `test_web_fixer.py`, `test_fixer.py` |
 | 29 Dec 2026 | An app map with no `resources` listed made the check crash while reading it | The map reader now fills in an empty list instead of reading a key that isn't there | `test_web_runs.py` |
 | 23 Dec 2026 | A tested program could write to its own result files and fake a pass | Programs run as a different user from the compiler and can't reach the results | `test_sandbox.py` |
 | 23 Dec 2026 | Two tests saved in the same second could be sorted wrongly, so the newest was forgotten | Times are saved to the millisecond | `test_old_runs_are_forgotten_but_not_ones_that_can_be_undone` |

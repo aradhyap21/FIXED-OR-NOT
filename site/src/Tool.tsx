@@ -75,7 +75,7 @@ export function Live({ id }: { id: string }) {
   return <Check run={run} problem={problem} busy={busy} stop={act(() => api.stopWeb(id))} apply={n => void act(() => api.applyWeb(id, n))()} undo={act(() => api.undoWeb(id))} />
 }
 
-export const Recording = () => <Check run={WEB_DEMO} note="A recording of a real check on the sample app. Both fixes were written by hand, and fix 2 is fix 1 with one extra comment." />
+export const Recording = () => <Check run={WEB_DEMO} note="A recording of a real check on the sample app. Both fixes were written by hand, and they work in different ways." />
 
 function Check({ run, note, problem, busy, stop, apply, undo }: { run: WebRun; note?: string; problem?: string; busy?: boolean; stop?: () => void; apply?: (n: number) => void; undo?: () => void }) {
   const { title, text } = story(run), b = run.baseline, d = run.decision, inApp = run.applied && !run.applied.undone

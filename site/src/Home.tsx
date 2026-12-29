@@ -25,7 +25,7 @@ export function Home() {
     <section id="doors" className="doors">
       <div className="wrap head"><h2>Try the doors</h2>
         <p>This is a recording of a real check. The sample app has these holes on purpose. Each door is one way in: press it to see what Ben tried.</p></div>
-      <Hall run={WEB_DEMO} fixes={WEB_DEMO.fixes.slice(0, 1)} />
+      <Hall run={WEB_DEMO} fixes={WEB_DEMO.fixes} />
     </section>
 
     <section className="proof"><div className="wrap">
@@ -91,6 +91,6 @@ function Endings() {
     <div><h2>Who decides?</h2><p>A fix holds up when every door is shut and no new one opens.</p>
       <h3>How many held up?</h3><Switch label="How many held up?" value={i} set={set} options={ENDINGS.map((x, k) => [k, x.held])} /></div>
     <div className="ending"><span className="pair"><Door open={i < 1} /><Door open={i < 2} /></span>
-      <div role="status"><p className="large"><strong>{e.title}</strong></p><p>{e.text}</p>{i === 2 && <p>In the recording, both fixes were written by hand, and the second is the first with one extra comment. Fixes to your app should differ more than that.</p>}</div></div>
+      <div role="status"><p className="large"><strong>{e.title}</strong></p><p>{e.text}</p>{i === 2 && <p>A new comment or tidier code doesn’t count as a second fix. In the recording, one fix checks who is asking, and the other lets the database hand over only what that person may see.</p>}</div></div>
   </div></section>
 }

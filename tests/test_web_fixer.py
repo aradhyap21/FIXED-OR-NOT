@@ -69,8 +69,8 @@ def held_fix(n, app_body, secret="TOKEN = read_env('T')\n"):
 
 
 def test_decide_applies_when_two_different_fixes_hold(base):
-    a = held_fix(1, "# OWNER_CHECK one\n")
-    b = held_fix(2, "# OWNER_CHECK two\n")
+    a = held_fix(1, "check = 'OWNER_CHECK one'\n")
+    b = held_fix(2, "check = 'OWNER_CHECK two'\n")
     d = fixer.decide(base, [a, b])
     assert d["kind"] == "apply" and d["pick"] in (1, 2)
 
@@ -85,3 +85,26 @@ def test_decide_asks_when_only_one_holds(base):
 def test_decide_says_none_when_nothing_holds(base):
     bad = fixer.try_fix(base, {"app.py": "# BREAK\n"}, FakeBox(), seed="s") | {"n": 1}
     assert fixer.decide(base, [bad])["kind"] == "none"
+
+
+@pytest.mark.parametrize("other", [
+    "x = 'OWNER_CHECK'\n\n# checked and kept\n", "x   =   'OWNER_CHECK'  # why\n", '"""About this file."""\nx = "OWNER_CHECK"\n'])
+def test_the_same_fix_with_new_comments_or_layout_is_still_one_fix(base, other):
+    d = fixer.decide(base, [held_fix(1, "x = 'OWNER_CHECK'\n"), held_fix(2, other)])
+    assert d["kind"] == "ask" and d["why"] == "one" and d["groups"] == [[1, 2]]
+
+
+@pytest.mark.parametrize("rel, one, two, same", [
+    ("a.js", "go('http://x'); // one", "go( 'http://x' );\n/* two */", True), ("a.js", "go('http://x')", "go('http://y')", False),
+    ("a.html", "<p>a</p><!-- one -->", "<p>a</p>", True), ("a.sql", "select 1 -- one", "select 1", True), ("a.sql", "select 1", "select 2", False),
+    ("a.py", "if a:\n  b()\nc()\n", "if a:\n  b()\n  c()\n", False), ("a.py", "x = '# not a comment'", "x = '# another'", False),
+    ("a.py", "def broken(  # one", "def broken(  # two", True), ("a.css", "a { color: #fff }", "a { color: #000 }", False)])
+def test_only_what_a_file_does_makes_it_different(rel, one, two, same):
+    assert (fixer.bare(rel, one) == fixer.bare(rel, two)) is same
+
+
+def test_the_two_example_fixes_are_really_different():
+    from fakefix.web.webdemos import example_fixes, sample_files
+    b = fixer.Baseline(sample_files(), {}, {})
+    one, two = (x["changes"] for x in example_fixes())
+    assert not fixer.same_fix(b, one, two)
