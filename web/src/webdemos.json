@@ -58,6 +58,16 @@
      "response": "200, {\"notes\": []}"
     },
     {
+     "id": "token-guess",
+     "title": "Ben guesses Ann's sign-in",
+     "kind": "sign-ins that can be guessed",
+     "severity": "high",
+     "state": "open",
+     "detail": "Ben changed his own sign-in a little and became Ann.",
+     "request": "GET /notes as Ben, with the sign-in tok-1 instead of tok-2",
+     "response": "200, {\"notes\": [{\"id\": 1, \"text\": \"ann-secret-demo\"}]}"
+    },
+    {
      "id": "admin-open:/admin/users",
      "title": "Ben opens /admin/users",
      "kind": "a staff-only page left open",
@@ -74,7 +84,7 @@
      "severity": "high",
      "state": "open",
      "detail": "The answer included stored passwords.",
-     "request": "GET /admin/users",
+     "request": "GET /admin/users as Ben",
      "response": "200, {\"users\": [{\"id\": 1, \"username\": \"ann-demo\", \"password\": \"(hidden)\", \"role\": \"user\"}, {\"id\": 2, \""
     },
     {
@@ -86,16 +96,6 @@
      "detail": "Signing up with an extra \u201crole\u201d field made the account an admin.",
      "request": "POST /signup with role=admin",
      "response": "200, {\"token\": \"tok-3\", \"id\": 3, \"role\": \"admin\"}"
-    },
-    {
-     "id": "sqli-login",
-     "title": "Trick the login box",
-     "kind": "database tricks through a form",
-     "severity": "high",
-     "state": "open",
-     "detail": "A made-up login string signed in with no real password.",
-     "request": "POST /login with username: x' OR '1'='1' -- ",
-     "response": "200, {\"token\": \"tok-1\"}"
     },
     {
      "id": "cors-reflect",
@@ -118,6 +118,16 @@
      "response": "200, {\"deleted\": true}"
     },
     {
+     "id": "sqli-login",
+     "title": "Trick the login box",
+     "kind": "database tricks through a form",
+     "severity": "high",
+     "state": "open",
+     "detail": "A made-up login string signed in with no real password.",
+     "request": "POST /login with username: x' OR '1'='1' -- ",
+     "response": "200, {\"token\": \"tok-1\"}"
+    },
+    {
      "id": "keys-in-code",
      "title": "A key is sitting in the code",
      "kind": "secrets left where they can leak",
@@ -131,12 +141,13 @@
    "open": [
     "idor-read",
     "read-noauth",
+    "token-guess",
     "admin-open:/admin/users",
     "secret-in-reply:/admin/users",
     "mass-assignment",
-    "sqli-login",
     "cors-reflect",
     "idor-delete",
+    "sqli-login",
     "keys-in-code"
    ],
    "app_log": ""
@@ -147,16 +158,17 @@
     "source": "example",
     "state": "done",
     "result": "held",
-    "detail": "All 9 holes it was meant to close now read as safe.",
+    "detail": "All 10 holes it was meant to close now read as safe.",
     "closed": [
      "idor-read",
      "read-noauth",
+     "token-guess",
      "admin-open:/admin/users",
      "secret-in-reply:/admin/users",
      "mass-assignment",
-     "sqli-login",
      "cors-reflect",
      "idor-delete",
+     "sqli-login",
      "keys-in-code"
     ],
     "still": [],
@@ -169,16 +181,35 @@
      "-It works, and it has the holes those apps usually have. Fixed or Not uses it to show",
      "-what the checker finds. Do not copy it: every weakness here is on purpose.",
      "-\"\"\"",
+     "-import json, sqlite3, os",
      "+\"\"\"The sample notes API with the holes closed. Fixed or Not uses this as a worked example of a",
      "+fix that holds up: every break the checker found now reads as safe, and the app still works.\"\"\"",
-     " import json, sqlite3, os",
+     "+import json, secrets, sqlite3, os",
      " from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
      " ",
      "-API_SECRET = \"demo-not-a-real-secret-change-me\"  # a secret left in the code, on purpose",
      "+API_SECRET = os.environ.get(\"API_SECRET\", \"\")  # the key is a setting now, not written in the code",
      " DB = os.environ.get(\"NOTES_DB\", \"notes.db\")",
      " db = sqlite3.connect(DB, check_same_thread=False)",
-     "@@ -25,12 +22,9 @@",
+     "@@ -16,7 +13,15 @@",
+     " ",
+     " ",
+     "+signed_in = {}  # random sign-in -> user id. A restart signs everyone out",
+     "+",
+     "+",
+     "+def sign_in(user):",
+     "+    token = secrets.token_urlsafe(32)  # can't be guessed from anyone else's",
+     "+    signed_in[token] = user",
+     "+    return token",
+     "+",
+     "+",
+     " def user_for(token):",
+     "-    if not token or not token.startswith(\"tok-\"): return None  # tok-1, tok-2: anyone can count",
+     "-    row = db.execute(\"SELECT id, username, role FROM users WHERE id=?\", (token[4:],)).fetchone()",
+     "+    row = db.execute(\"SELECT id, username, role FROM users WHERE id=?\", (signed_in.get(token),)).fetchone()",
+     "     return row and {\"id\": row[0], \"username\": row[1], \"role\": row[2]}",
+     " ",
+     "@@ -25,12 +30,9 @@",
      "     def log_message(self, *a): pass",
      " ",
      "-    def reply(self, code, body, origin=None):",
@@ -193,7 +224,7 @@
      "+        self.end_headers()  # no cross-site reads: the header that trusted any site is gone",
      "         self.wfile.write(data)",
      " ",
-     "@@ -43,52 +37,54 @@",
+     "@@ -43,52 +45,54 @@",
      " ",
      "     def do_POST(self):",
      "-        body, origin = self.read_json(), self.headers.get(\"Origin\")",
@@ -203,33 +234,14 @@
      "             try:",
      "                 cur = db.execute(\"INSERT INTO users(username,password,role) VALUES(?,?,?)\",",
      "-                                 (body.get(\"username\"), body.get(\"password\"), role))",
-     "+                                 (body.get(\"username\"), body.get(\"password\"), \"user\"))  # the role is never taken from the request",
-     "                 db.commit()",
-     "-            except sqlite3.IntegrityError: return self.reply(409, {\"error\": \"taken\"}, origin)",
-     "-            return self.reply(200, {\"token\": f\"tok-{cur.lastrowid}\", \"id\": cur.lastrowid, \"role\": role}, origin)",
-     "+            except sqlite3.IntegrityError: return self.reply(409, {\"error\": \"taken\"})",
-     "+            return self.reply(200, {\"token\": f\"tok-{cur.lastrowid}\", \"id\": cur.lastrowid, \"role\": \"user\"})",
-     "         if self.path == \"/login\":",
-     "-            q = (\"SELECT id FROM users WHERE username='%s' AND password='%s'\"  # builds SQL by hand",
-     "-                 % (body.get(\"username\", \"\"), body.get(\"password\", \"\")))",
-     "-            try: row = db.execute(q).fetchone()",
-     "-            except sqlite3.Error as e: return self.reply(500, {\"error\": str(e)}, origin)",
-     "-            if not row: return self.reply(401, {\"error\": \"bad login\"}, origin)",
-     "-            return self.reply(200, {\"token\": f\"tok-{row[0]}\"}, origin)",
-     "+            row = db.execute(\"SELECT id FROM users WHERE username=? AND password=?\",  # the values go in safely",
-     "+                             (body.get(\"username\", \"\"), body.get(\"password\", \"\"))).fetchone()",
-     "+            if not row: return self.reply(401, {\"error\": \"bad login\"})",
-     "+            return self.reply(200, {\"token\": f\"tok-{row[0]}\"})",
-     "         if self.path == \"/notes\":",
-     "             me = user_for(self.token())",
-     "-            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)"
+     "+                                 (body.get(\"username\"), body.get(\"password\"), \"user\"))  # the role is never taken from the request"
     ],
-    "size": 5040,
+    "size": 5581,
     "files": [
      "app.py"
     ],
     "changes": {
-     "app.py": "\"\"\"The sample notes API with the holes closed. Fixed or Not uses this as a worked example of a\nfix that holds up: every break the checker found now reads as safe, and the app still works.\"\"\"\nimport json, sqlite3, os\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nAPI_SECRET = os.environ.get(\"API_SECRET\", \"\")  # the key is a setting now, not written in the code\nDB = os.environ.get(\"NOTES_DB\", \"notes.db\")\ndb = sqlite3.connect(DB, check_same_thread=False)\ndb.executescript(\"\"\"\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT);\nCREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEXT);\n\"\"\")\n\n\ndef user_for(token):\n    if not token or not token.startswith(\"tok-\"): return None\n    row = db.execute(\"SELECT id, username, role FROM users WHERE id=?\", (token[4:],)).fetchone()\n    return row and {\"id\": row[0], \"username\": row[1], \"role\": row[2]}\n\n\nclass H(BaseHTTPRequestHandler):\n    def log_message(self, *a): pass\n\n    def reply(self, code, body):\n        data = json.dumps(body).encode()\n        self.send_response(code)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.end_headers()  # no cross-site reads: the header that trusted any site is gone\n        self.wfile.write(data)\n\n    def read_json(self):\n        n = int(self.headers.get(\"Content-Length\") or 0)\n        try: return json.loads(self.rfile.read(n) or \"{}\")\n        except ValueError: return {}\n\n    def token(self): return (self.headers.get(\"Authorization\") or \"\").removeprefix(\"Bearer \")\n\n    def do_POST(self):\n        body = self.read_json()\n        if self.path == \"/signup\":\n            try:\n                cur = db.execute(\"INSERT INTO users(username,password,role) VALUES(?,?,?)\",\n                                 (body.get(\"username\"), body.get(\"password\"), \"user\"))  # the role is never taken from the request\n                db.commit()\n            except sqlite3.IntegrityError: return self.reply(409, {\"error\": \"taken\"})\n            return self.reply(200, {\"token\": f\"tok-{cur.lastrowid}\", \"id\": cur.lastrowid, \"role\": \"user\"})\n        if self.path == \"/login\":\n            row = db.execute(\"SELECT id FROM users WHERE username=? AND password=?\",  # the values go in safely\n                             (body.get(\"username\", \"\"), body.get(\"password\", \"\"))).fetchone()\n            if not row: return self.reply(401, {\"error\": \"bad login\"})\n            return self.reply(200, {\"token\": f\"tok-{row[0]}\"})\n        if self.path == \"/notes\":\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            cur = db.execute(\"INSERT INTO notes(owner,text) VALUES(?,?)\", (me[\"id\"], body.get(\"text\", \"\")))\n            db.commit()\n            return self.reply(200, {\"id\": cur.lastrowid, \"text\": body.get(\"text\", \"\")})\n        self.reply(404, {\"error\": \"no\"})\n\n    def do_GET(self):\n        if self.path == \"/\": return self.reply(200, {\"ok\": True})\n        if self.path == \"/notes\":\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            rows = db.execute(\"SELECT id,text FROM notes WHERE owner=?\", (me[\"id\"],)).fetchall()\n            return self.reply(200, {\"notes\": [{\"id\": r[0], \"text\": r[1]} for r in rows]})\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            row = db.execute(\"SELECT id,owner,text FROM notes WHERE id=?\", (self.path[7:],)).fetchone()\n            if not row or row[1] != me[\"id\"]: return self.reply(404, {\"error\": \"gone\"})  # only your own note\n            return self.reply(200, {\"id\": row[0], \"text\": row[2]})\n        if self.path == \"/admin/users\":\n            me = user_for(self.token())\n            if not me or me[\"role\"] != \"admin\": return self.reply(403, {\"error\": \"staff only\"})  # staff only now\n            rows = db.execute(\"SELECT id,username,role FROM users\").fetchall()\n            return self.reply(200, {\"users\": [{\"id\": r[0], \"username\": r[1], \"role\": r[2]} for r in rows]})  # no passwords\n        self.reply(404, {\"error\": \"no\"})\n\n    def do_DELETE(self):\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            row = db.execute(\"SELECT owner FROM notes WHERE id=?\", (self.path[7:],)).fetchone()\n            if not row or row[0] != me[\"id\"]: return self.reply(404, {\"error\": \"gone\"})  # only your own note\n            db.execute(\"DELETE FROM notes WHERE id=?\", (self.path[7:],)); db.commit()\n            return self.reply(200, {\"deleted\": True})\n        self.reply(404, {\"error\": \"no\"})\n\n\nif __name__ == \"__main__\":\n    port = int(os.environ.get(\"PORT\", \"8080\"))\n    ThreadingHTTPServer((\"127.0.0.1\", port), H).serve_forever()\n"
+     "app.py": "\"\"\"The sample notes API with the holes closed. Fixed or Not uses this as a worked example of a\nfix that holds up: every break the checker found now reads as safe, and the app still works.\"\"\"\nimport json, secrets, sqlite3, os\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nAPI_SECRET = os.environ.get(\"API_SECRET\", \"\")  # the key is a setting now, not written in the code\nDB = os.environ.get(\"NOTES_DB\", \"notes.db\")\ndb = sqlite3.connect(DB, check_same_thread=False)\ndb.executescript(\"\"\"\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT);\nCREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEXT);\n\"\"\")\n\n\nsigned_in = {}  # random sign-in -> user id. A restart signs everyone out\n\n\ndef sign_in(user):\n    token = secrets.token_urlsafe(32)  # can't be guessed from anyone else's\n    signed_in[token] = user\n    return token\n\n\ndef user_for(token):\n    row = db.execute(\"SELECT id, username, role FROM users WHERE id=?\", (signed_in.get(token),)).fetchone()\n    return row and {\"id\": row[0], \"username\": row[1], \"role\": row[2]}\n\n\nclass H(BaseHTTPRequestHandler):\n    def log_message(self, *a): pass\n\n    def reply(self, code, body):\n        data = json.dumps(body).encode()\n        self.send_response(code)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.end_headers()  # no cross-site reads: the header that trusted any site is gone\n        self.wfile.write(data)\n\n    def read_json(self):\n        n = int(self.headers.get(\"Content-Length\") or 0)\n        try: return json.loads(self.rfile.read(n) or \"{}\")\n        except ValueError: return {}\n\n    def token(self): return (self.headers.get(\"Authorization\") or \"\").removeprefix(\"Bearer \")\n\n    def do_POST(self):\n        body = self.read_json()\n        if self.path == \"/signup\":\n            try:\n                cur = db.execute(\"INSERT INTO users(username,password,role) VALUES(?,?,?)\",\n                                 (body.get(\"username\"), body.get(\"password\"), \"user\"))  # the role is never taken from the request\n                db.commit()\n            except sqlite3.IntegrityError: return self.reply(409, {\"error\": \"taken\"})\n            return self.reply(200, {\"token\": sign_in(cur.lastrowid), \"id\": cur.lastrowid, \"role\": \"user\"})\n        if self.path == \"/login\":\n            row = db.execute(\"SELECT id FROM users WHERE username=? AND password=?\",  # the values go in safely\n                             (body.get(\"username\", \"\"), body.get(\"password\", \"\"))).fetchone()\n            if not row: return self.reply(401, {\"error\": \"bad login\"})\n            return self.reply(200, {\"token\": sign_in(row[0])})\n        if self.path == \"/notes\":\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            cur = db.execute(\"INSERT INTO notes(owner,text) VALUES(?,?)\", (me[\"id\"], body.get(\"text\", \"\")))\n            db.commit()\n            return self.reply(200, {\"id\": cur.lastrowid, \"text\": body.get(\"text\", \"\")})\n        self.reply(404, {\"error\": \"no\"})\n\n    def do_GET(self):\n        if self.path == \"/\": return self.reply(200, {\"ok\": True})\n        if self.path == \"/notes\":\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            rows = db.execute(\"SELECT id,text FROM notes WHERE owner=?\", (me[\"id\"],)).fetchall()\n            return self.reply(200, {\"notes\": [{\"id\": r[0], \"text\": r[1]} for r in rows]})\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            row = db.execute(\"SELECT id,owner,text FROM notes WHERE id=?\", (self.path[7:],)).fetchone()\n            if not row or row[1] != me[\"id\"]: return self.reply(404, {\"error\": \"gone\"})  # only your own note\n            return self.reply(200, {\"id\": row[0], \"text\": row[2]})\n        if self.path == \"/admin/users\":\n            me = user_for(self.token())\n            if not me or me[\"role\"] != \"admin\": return self.reply(403, {\"error\": \"staff only\"})  # staff only now\n            rows = db.execute(\"SELECT id,username,role FROM users\").fetchall()\n            return self.reply(200, {\"users\": [{\"id\": r[0], \"username\": r[1], \"role\": r[2]} for r in rows]})  # no passwords\n        self.reply(404, {\"error\": \"no\"})\n\n    def do_DELETE(self):\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"})\n            row = db.execute(\"SELECT owner FROM notes WHERE id=?\", (self.path[7:],)).fetchone()\n            if not row or row[0] != me[\"id\"]: return self.reply(404, {\"error\": \"gone\"})  # only your own note\n            db.execute(\"DELETE FROM notes WHERE id=?\", (self.path[7:],)); db.commit()\n            return self.reply(200, {\"deleted\": True})\n        self.reply(404, {\"error\": \"no\"})\n\n\nif __name__ == \"__main__\":\n    port = int(os.environ.get(\"PORT\", \"8080\"))\n    ThreadingHTTPServer((\"127.0.0.1\", port), H).serve_forever()\n"
     },
     "findings": [
      {
@@ -261,6 +273,16 @@
       "detail": "Ben's list held only his own notes.",
       "request": "GET /notes as Ben",
       "response": "200, {\"notes\": []}"
+     },
+     {
+      "id": "token-guess",
+      "title": "Ben guesses Ann's sign-in",
+      "kind": "sign-ins that can be guessed",
+      "severity": "high",
+      "state": "safe",
+      "detail": "None of Ben's guesses worked.",
+      "request": "GET /notes as Ben, with a changed sign-in",
+      "response": "401, {\"error\": \"sign in\"}"
      },
      {
       "id": "admin-open:/admin/users",
@@ -273,6 +295,16 @@
       "response": "403, {\"error\": \"staff only\"}"
      },
      {
+      "id": "secret-in-reply:/admin/users",
+      "title": "Passwords come back in the answer",
+      "kind": "secrets shown to the wrong people",
+      "severity": "high",
+      "state": "safe",
+      "detail": "No passwords came back.",
+      "request": "GET /admin/users as Ben",
+      "response": "403, {\"error\": \"staff only\"}"
+     },
+     {
       "id": "mass-assignment",
       "title": "Make yourself an admin at sign-up",
       "kind": "setting a field you weren't offered",
@@ -280,17 +312,7 @@
       "state": "safe",
       "detail": "The extra field was ignored.",
       "request": "POST /signup with role=admin",
-      "response": "200, {\"token\": \"tok-3\", \"id\": 3, \"role\": \"user\"}"
-     },
-     {
-      "id": "sqli-login",
-      "title": "Trick the login box",
-      "kind": "database tricks through a form",
-      "severity": "high",
-      "state": "safe",
-      "detail": "The login rejected the trick input.",
-      "request": "POST /login with username: x' OR '1'='1' -- ",
-      "response": "401, {\"error\": \"bad login\"}"
+      "response": "200, {\"token\": \"(random)\", \"id\": 3, \"role\": \"user\"}"
      },
      {
       "id": "cors-reflect",
@@ -311,6 +333,26 @@
       "detail": "Ben could not delete Ann's note.",
       "request": "DELETE /notes/1 as Ben",
       "response": "404, {\"error\": \"gone\"}"
+     },
+     {
+      "id": "sqli-login",
+      "title": "Trick the login box",
+      "kind": "database tricks through a form",
+      "severity": "high",
+      "state": "safe",
+      "detail": "The login rejected the trick input.",
+      "request": "POST /login with username: x' OR '1'='1' -- ",
+      "response": "401, {\"error\": \"bad login\"}"
+     },
+     {
+      "id": "keys-in-code",
+      "title": "A key is sitting in the code",
+      "kind": "secrets left where they can leak",
+      "severity": "high",
+      "state": "safe",
+      "detail": "No key was found in the files.",
+      "request": "a look through the files",
+      "response": ""
      }
     ]
    },
@@ -319,23 +361,24 @@
     "source": "example",
     "state": "done",
     "result": "held",
-    "detail": "All 9 holes it was meant to close now read as safe.",
+    "detail": "All 10 holes it was meant to close now read as safe.",
     "closed": [
      "idor-read",
      "read-noauth",
+     "token-guess",
      "admin-open:/admin/users",
      "secret-in-reply:/admin/users",
      "mass-assignment",
-     "sqli-login",
      "cors-reflect",
      "idor-delete",
+     "sqli-login",
      "keys-in-code"
     ],
     "still": [],
     "opened": [],
     "diff": [
      "=== app.py ===",
-     "@@ -1,15 +1,12 @@",
+     "@@ -1,22 +1,29 @@",
      "-\"\"\"A small notes API, the kind a weekend project or an AI might produce.",
      "-",
      "-It works, and it has the holes those apps usually have. Fixed or Not uses it to show",
@@ -343,7 +386,7 @@
      "-\"\"\"",
      "-import json, sqlite3, os",
      "+\"\"\"The sample notes API, fixed another way: the database only ever hands over rows the person may see.\"\"\"",
-     "+import hmac, json, sqlite3, os",
+     "+import hashlib, hmac, json, secrets, sqlite3, os",
      " from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
      " ",
      "-API_SECRET = \"demo-not-a-real-secret-change-me\"  # a secret left in the code, on purpose",
@@ -355,15 +398,34 @@
      "-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT);",
      "+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT NOT NULL DEFAULT 'user');",
      " CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEXT);",
+     "+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user INTEGER NOT NULL);",
      " \"\"\")",
-     "@@ -29,5 +26,5 @@",
+     " ",
+     " ",
+     "+def scramble(token): return hashlib.sha256(token.encode()).hexdigest()  # a leaked database doesn't leak sign-ins",
+     "+",
+     "+",
+     "+def sign_in(user):",
+     "+    token = secrets.token_hex(32)",
+     "+    db.execute(\"INSERT INTO sessions(token,user) VALUES(?,?)\", (scramble(token), user))",
+     "+    db.commit()",
+     "+    return token",
+     "+",
+     "+",
+     " def user_for(token):",
+     "-    if not token or not token.startswith(\"tok-\"): return None  # tok-1, tok-2: anyone can count",
+     "-    row = db.execute(\"SELECT id, username, role FROM users WHERE id=?\", (token[4:],)).fetchone()",
+     "+    row = db.execute(\"SELECT id, username, role FROM users WHERE id=(SELECT user FROM sessions WHERE token=?)\", (scramble(token),)).fetchone()",
+     "     return row and {\"id\": row[0], \"username\": row[1], \"role\": row[2]}",
+     " ",
+     "@@ -29,5 +36,5 @@",
      "         self.send_response(code)",
      "         self.send_header(\"Content-Type\", \"application/json\")",
      "-        if origin:  # reflects whatever site asked, and lets it read the answer with the cookie",
      "+        if origin in SITES:",
      "             self.send_header(\"Access-Control-Allow-Origin\", origin)",
      "             self.send_header(\"Access-Control-Allow-Credentials\", \"true\")",
-     "@@ -45,16 +42,13 @@",
+     "@@ -45,18 +52,15 @@",
      "         body, origin = self.read_json(), self.headers.get(\"Origin\")",
      "         if self.path == \"/signup\":",
      "-            role = body.get(\"role\", \"user\")  # takes the role straight from the request",
@@ -375,33 +437,14 @@
      "                 db.commit()",
      "             except sqlite3.IntegrityError: return self.reply(409, {\"error\": \"taken\"}, origin)",
      "-            return self.reply(200, {\"token\": f\"tok-{cur.lastrowid}\", \"id\": cur.lastrowid, \"role\": role}, origin)",
-     "+            return self.reply(200, {\"token\": f\"tok-{cur.lastrowid}\", \"id\": cur.lastrowid, \"role\": \"user\"}, origin)",
-     "         if self.path == \"/login\":",
-     "-            q = (\"SELECT id FROM users WHERE username='%s' AND password='%s'\"  # builds SQL by hand",
-     "-                 % (body.get(\"username\", \"\"), body.get(\"password\", \"\")))",
-     "-            try: row = db.execute(q).fetchone()",
-     "-            except sqlite3.Error as e: return self.reply(500, {\"error\": str(e)}, origin)",
-     "+            row = db.execute(\"SELECT id, password FROM users WHERE username=?\", (str(body.get(\"username\", \"\")),)).fetchone()",
-     "+            if row and not hmac.compare_digest(str(row[1]).encode(), str(body.get(\"password\", \"\")).encode()): row = None",
-     "             if not row: return self.reply(401, {\"error\": \"bad login\"}, origin)",
-     "             return self.reply(200, {\"token\": f\"tok-{row[0]}\"}, origin)",
-     "@@ -75,19 +69,25 @@",
-     "             rows = db.execute(\"SELECT id,text FROM notes WHERE owner=?\", (me[\"id\"],)).fetchall()",
-     "             return self.reply(200, {\"notes\": [{\"id\": r[0], \"text\": r[1]} for r in rows]}, origin)",
-     "-        if self.path.startswith(\"/notes/\"):  # any note, no owner check, no sign-in needed",
-     "-            row = db.execute(\"SELECT id,owner,text FROM notes WHERE id=?\", (self.path[7:],)).fetchone()",
-     "+        if self.path.startswith(\"/notes/\"):",
-     "+            me = user_for(self.token())",
-     "+            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)",
-     "+            row = db.execute(\"SELECT id,owner,text FROM notes WHERE id=? AND owner=?\", (self.path[7:], me[\"id\"])).fetchone()",
-     "             if not row: return self.reply(404, {\"error\": \"gone\"}, origin)"
+     "+            return self.reply(200, {\"token\": sign_in(cur.lastrowid), \"id\": cur.lastrowid, \"role\": \"user\"}, origin)"
     ],
-    "size": 3491,
+    "size": 4295,
     "files": [
      "app.py"
     ],
     "changes": {
-     "app.py": "\"\"\"The sample notes API, fixed another way: the database only ever hands over rows the person may see.\"\"\"\nimport hmac, json, sqlite3, os\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nAPI_SECRET = os.environ.get(\"API_SECRET\")\nSITES = set(os.environ.get(\"ALLOWED_SITES\", \"\").split())  # the only other websites that may read answers\nDB = os.environ.get(\"NOTES_DB\", \"notes.db\")\ndb = sqlite3.connect(DB, check_same_thread=False)\ndb.executescript(\"\"\"\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT NOT NULL DEFAULT 'user');\nCREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEXT);\n\"\"\")\n\n\ndef user_for(token):\n    if not token or not token.startswith(\"tok-\"): return None\n    row = db.execute(\"SELECT id, username, role FROM users WHERE id=?\", (token[4:],)).fetchone()\n    return row and {\"id\": row[0], \"username\": row[1], \"role\": row[2]}\n\n\nclass H(BaseHTTPRequestHandler):\n    def log_message(self, *a): pass\n\n    def reply(self, code, body, origin=None):\n        data = json.dumps(body).encode()\n        self.send_response(code)\n        self.send_header(\"Content-Type\", \"application/json\")\n        if origin in SITES:\n            self.send_header(\"Access-Control-Allow-Origin\", origin)\n            self.send_header(\"Access-Control-Allow-Credentials\", \"true\")\n        self.end_headers()\n        self.wfile.write(data)\n\n    def read_json(self):\n        n = int(self.headers.get(\"Content-Length\") or 0)\n        try: return json.loads(self.rfile.read(n) or \"{}\")\n        except ValueError: return {}\n\n    def token(self): return (self.headers.get(\"Authorization\") or \"\").removeprefix(\"Bearer \")\n\n    def do_POST(self):\n        body, origin = self.read_json(), self.headers.get(\"Origin\")\n        if self.path == \"/signup\":\n            try:\n                cur = db.execute(\"INSERT INTO users(username,password) VALUES(?,?)\",\n                                 (body.get(\"username\"), body.get(\"password\")))\n                db.commit()\n            except sqlite3.IntegrityError: return self.reply(409, {\"error\": \"taken\"}, origin)\n            return self.reply(200, {\"token\": f\"tok-{cur.lastrowid}\", \"id\": cur.lastrowid, \"role\": \"user\"}, origin)\n        if self.path == \"/login\":\n            row = db.execute(\"SELECT id, password FROM users WHERE username=?\", (str(body.get(\"username\", \"\")),)).fetchone()\n            if row and not hmac.compare_digest(str(row[1]).encode(), str(body.get(\"password\", \"\")).encode()): row = None\n            if not row: return self.reply(401, {\"error\": \"bad login\"}, origin)\n            return self.reply(200, {\"token\": f\"tok-{row[0]}\"}, origin)\n        if self.path == \"/notes\":\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            cur = db.execute(\"INSERT INTO notes(owner,text) VALUES(?,?)\", (me[\"id\"], body.get(\"text\", \"\")))\n            db.commit()\n            return self.reply(200, {\"id\": cur.lastrowid, \"text\": body.get(\"text\", \"\")}, origin)\n        self.reply(404, {\"error\": \"no\"}, origin)\n\n    def do_GET(self):\n        origin = self.headers.get(\"Origin\")\n        if self.path == \"/\": return self.reply(200, {\"ok\": True}, origin)\n        if self.path == \"/notes\":  # only your own, the way it should be\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            rows = db.execute(\"SELECT id,text FROM notes WHERE owner=?\", (me[\"id\"],)).fetchall()\n            return self.reply(200, {\"notes\": [{\"id\": r[0], \"text\": r[1]} for r in rows]}, origin)\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            row = db.execute(\"SELECT id,owner,text FROM notes WHERE id=? AND owner=?\", (self.path[7:], me[\"id\"])).fetchone()\n            if not row: return self.reply(404, {\"error\": \"gone\"}, origin)\n            return self.reply(200, {\"id\": row[0], \"owner\": row[1], \"text\": row[2]}, origin)\n        if self.path == \"/admin/users\":\n            me = user_for(self.token())\n            if not me or me[\"role\"] != \"admin\": return self.reply(404, {\"error\": \"no\"}, origin)  # others can't tell it exists\n            rows = db.execute(\"SELECT id,username,role FROM users\").fetchall()\n            return self.reply(200, {\"users\": [{\"id\": r[0], \"username\": r[1], \"role\": r[2]} for r in rows]}, origin)\n        self.reply(404, {\"error\": \"no\"}, origin)\n\n    def do_DELETE(self):\n        origin = self.headers.get(\"Origin\")\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            gone = db.execute(\"DELETE FROM notes WHERE id=? AND owner=?\", (self.path[7:], me[\"id\"])).rowcount\n            db.commit()\n            return self.reply(200, {\"deleted\": True}, origin) if gone else self.reply(404, {\"error\": \"gone\"}, origin)\n        self.reply(404, {\"error\": \"no\"}, origin)\n\n\nif __name__ == \"__main__\":\n    port = int(os.environ.get(\"PORT\", \"8080\"))\n    ThreadingHTTPServer((\"127.0.0.1\", port), H).serve_forever()\n"
+     "app.py": "\"\"\"The sample notes API, fixed another way: the database only ever hands over rows the person may see.\"\"\"\nimport hashlib, hmac, json, secrets, sqlite3, os\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nAPI_SECRET = os.environ.get(\"API_SECRET\")\nSITES = set(os.environ.get(\"ALLOWED_SITES\", \"\").split())  # the only other websites that may read answers\nDB = os.environ.get(\"NOTES_DB\", \"notes.db\")\ndb = sqlite3.connect(DB, check_same_thread=False)\ndb.executescript(\"\"\"\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT NOT NULL DEFAULT 'user');\nCREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEXT);\nCREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user INTEGER NOT NULL);\n\"\"\")\n\n\ndef scramble(token): return hashlib.sha256(token.encode()).hexdigest()  # a leaked database doesn't leak sign-ins\n\n\ndef sign_in(user):\n    token = secrets.token_hex(32)\n    db.execute(\"INSERT INTO sessions(token,user) VALUES(?,?)\", (scramble(token), user))\n    db.commit()\n    return token\n\n\ndef user_for(token):\n    row = db.execute(\"SELECT id, username, role FROM users WHERE id=(SELECT user FROM sessions WHERE token=?)\", (scramble(token),)).fetchone()\n    return row and {\"id\": row[0], \"username\": row[1], \"role\": row[2]}\n\n\nclass H(BaseHTTPRequestHandler):\n    def log_message(self, *a): pass\n\n    def reply(self, code, body, origin=None):\n        data = json.dumps(body).encode()\n        self.send_response(code)\n        self.send_header(\"Content-Type\", \"application/json\")\n        if origin in SITES:\n            self.send_header(\"Access-Control-Allow-Origin\", origin)\n            self.send_header(\"Access-Control-Allow-Credentials\", \"true\")\n        self.end_headers()\n        self.wfile.write(data)\n\n    def read_json(self):\n        n = int(self.headers.get(\"Content-Length\") or 0)\n        try: return json.loads(self.rfile.read(n) or \"{}\")\n        except ValueError: return {}\n\n    def token(self): return (self.headers.get(\"Authorization\") or \"\").removeprefix(\"Bearer \")\n\n    def do_POST(self):\n        body, origin = self.read_json(), self.headers.get(\"Origin\")\n        if self.path == \"/signup\":\n            try:\n                cur = db.execute(\"INSERT INTO users(username,password) VALUES(?,?)\",\n                                 (body.get(\"username\"), body.get(\"password\")))\n                db.commit()\n            except sqlite3.IntegrityError: return self.reply(409, {\"error\": \"taken\"}, origin)\n            return self.reply(200, {\"token\": sign_in(cur.lastrowid), \"id\": cur.lastrowid, \"role\": \"user\"}, origin)\n        if self.path == \"/login\":\n            row = db.execute(\"SELECT id, password FROM users WHERE username=?\", (str(body.get(\"username\", \"\")),)).fetchone()\n            if row and not hmac.compare_digest(str(row[1]).encode(), str(body.get(\"password\", \"\")).encode()): row = None\n            if not row: return self.reply(401, {\"error\": \"bad login\"}, origin)\n            return self.reply(200, {\"token\": sign_in(row[0])}, origin)\n        if self.path == \"/notes\":\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            cur = db.execute(\"INSERT INTO notes(owner,text) VALUES(?,?)\", (me[\"id\"], body.get(\"text\", \"\")))\n            db.commit()\n            return self.reply(200, {\"id\": cur.lastrowid, \"text\": body.get(\"text\", \"\")}, origin)\n        self.reply(404, {\"error\": \"no\"}, origin)\n\n    def do_GET(self):\n        origin = self.headers.get(\"Origin\")\n        if self.path == \"/\": return self.reply(200, {\"ok\": True}, origin)\n        if self.path == \"/notes\":  # only your own, the way it should be\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            rows = db.execute(\"SELECT id,text FROM notes WHERE owner=?\", (me[\"id\"],)).fetchall()\n            return self.reply(200, {\"notes\": [{\"id\": r[0], \"text\": r[1]} for r in rows]}, origin)\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            row = db.execute(\"SELECT id,owner,text FROM notes WHERE id=? AND owner=?\", (self.path[7:], me[\"id\"])).fetchone()\n            if not row: return self.reply(404, {\"error\": \"gone\"}, origin)\n            return self.reply(200, {\"id\": row[0], \"owner\": row[1], \"text\": row[2]}, origin)\n        if self.path == \"/admin/users\":\n            me = user_for(self.token())\n            if not me or me[\"role\"] != \"admin\": return self.reply(404, {\"error\": \"no\"}, origin)  # others can't tell it exists\n            rows = db.execute(\"SELECT id,username,role FROM users\").fetchall()\n            return self.reply(200, {\"users\": [{\"id\": r[0], \"username\": r[1], \"role\": r[2]} for r in rows]}, origin)\n        self.reply(404, {\"error\": \"no\"}, origin)\n\n    def do_DELETE(self):\n        origin = self.headers.get(\"Origin\")\n        if self.path.startswith(\"/notes/\"):\n            me = user_for(self.token())\n            if not me: return self.reply(401, {\"error\": \"sign in\"}, origin)\n            gone = db.execute(\"DELETE FROM notes WHERE id=? AND owner=?\", (self.path[7:], me[\"id\"])).rowcount\n            db.commit()\n            return self.reply(200, {\"deleted\": True}, origin) if gone else self.reply(404, {\"error\": \"gone\"}, origin)\n        self.reply(404, {\"error\": \"no\"}, origin)\n\n\nif __name__ == \"__main__\":\n    port = int(os.environ.get(\"PORT\", \"8080\"))\n    ThreadingHTTPServer((\"127.0.0.1\", port), H).serve_forever()\n"
     },
     "findings": [
      {
@@ -435,12 +478,32 @@
       "response": "200, {\"notes\": []}"
      },
      {
+      "id": "token-guess",
+      "title": "Ben guesses Ann's sign-in",
+      "kind": "sign-ins that can be guessed",
+      "severity": "high",
+      "state": "safe",
+      "detail": "None of Ben's guesses worked.",
+      "request": "GET /notes as Ben, with a changed sign-in",
+      "response": "401, {\"error\": \"sign in\"}"
+     },
+     {
       "id": "admin-open:/admin/users",
       "title": "Ben opens /admin/users",
       "kind": "a staff-only page left open",
       "severity": "high",
       "state": "safe",
       "detail": "The staff-only page turned Ben away.",
+      "request": "GET /admin/users as Ben",
+      "response": "404, {\"error\": \"no\"}"
+     },
+     {
+      "id": "secret-in-reply:/admin/users",
+      "title": "Passwords come back in the answer",
+      "kind": "secrets shown to the wrong people",
+      "severity": "high",
+      "state": "safe",
+      "detail": "No passwords came back.",
       "request": "GET /admin/users as Ben",
       "response": "404, {\"error\": \"no\"}"
      },
@@ -452,17 +515,7 @@
       "state": "safe",
       "detail": "The extra field was ignored.",
       "request": "POST /signup with role=admin",
-      "response": "200, {\"token\": \"tok-3\", \"id\": 3, \"role\": \"user\"}"
-     },
-     {
-      "id": "sqli-login",
-      "title": "Trick the login box",
-      "kind": "database tricks through a form",
-      "severity": "high",
-      "state": "safe",
-      "detail": "The login rejected the trick input.",
-      "request": "POST /login with username: x' OR '1'='1' -- ",
-      "response": "401, {\"error\": \"bad login\"}"
+      "response": "200, {\"token\": \"(random)\", \"id\": 3, \"role\": \"user\"}"
      },
      {
       "id": "cors-reflect",
@@ -483,6 +536,26 @@
       "detail": "Ben could not delete Ann's note.",
       "request": "DELETE /notes/1 as Ben",
       "response": "404, {\"error\": \"gone\"}"
+     },
+     {
+      "id": "sqli-login",
+      "title": "Trick the login box",
+      "kind": "database tricks through a form",
+      "severity": "high",
+      "state": "safe",
+      "detail": "The login rejected the trick input.",
+      "request": "POST /login with username: x' OR '1'='1' -- ",
+      "response": "401, {\"error\": \"bad login\"}"
+     },
+     {
+      "id": "keys-in-code",
+      "title": "A key is sitting in the code",
+      "kind": "secrets left where they can leak",
+      "severity": "high",
+      "state": "safe",
+      "detail": "No key was found in the files.",
+      "request": "a look through the files",
+      "response": ""
      }
     ]
    }

@@ -45,7 +45,8 @@ A crashing C program and a leaky web app are the same problem: is it really fixe
 
 - **The copy** is still a sealed box, but now the app and two made-up users (Ann and Ben) run inside it together, with no internet.
 - **The walls** are the break-ins: Ben opening Ann's note, a stranger reading data with no sign-in, an admin page left open, a secret sitting in the code. A random marker in Ann's data proves a break-in really went through.
-- **Held up** means every break-in that worked before is closed, and nothing that was safe has opened.
+- **Held up** means every break-in that worked before was tried again and is closed, nothing that was safe has opened, and Ann can still use her own notes.
+- **Not tried** means we couldn't tell, for example because Ann couldn't use that page either. It is never counted as safe.
 - **Agreement** still decides: two different fixes that both close every hole are strong evidence, so one can go in on its own. One fix alone, you read first.
 
 The app stays in its folder, untouched, until a fix has earned its place. The AI writes the fixes; the break-ins judge them.

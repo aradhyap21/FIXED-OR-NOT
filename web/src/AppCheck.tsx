@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FileCheck, RotateCcw, ShieldAlert, ShieldCheck, Square, Trash2, Undo2 } from 'lucide-react'
-import { ApiError, type Finding, LOCAL, type NewWeb, type Status, WEB_DEMO, type WebFix, type WebRow, type WebRun, api, words } from './api'
+import { ApiError, type Finding, LOCAL, type NewWeb, type Status, WEB_DEMO, type WebFix, type WebRow, type WebRun, api, untried, words } from './api'
 import { CopyButton, Diff, Main, Mark, Page, Sent, Tilt, type Tone, Trace } from './ui'
 
 const sev = (s: Finding['state']): Tone => s === 'open' ? 'bad' : s === 'safe' ? 'good' : 'plain'
@@ -11,15 +11,17 @@ let draft: { app: string; source: NewWeb['source']; fix: string } = { app: '', s
 
 function webStory(run: WebRun): { title: string; text: string; tone: Tone } {
   const b = run.baseline, open = b?.open.length ?? 0, app = run.app ?? 'the app'
+  const missed = untried(b?.findings.filter(f => f.state === 'skipped').length ?? 0)
   if (run.state === 'working') return { title: 'Checking', tone: 'plain', text: run.step === 'attacking' ? 'Two made-up users are trying to break in. Your app runs in a sealed box with no internet.' : 'Trying each fix on its own fresh copy, then breaking in again.' }
   if (run.state === 'stopped') return { title: 'Stopped', tone: 'plain', text: 'You stopped this check. Nothing in your app was changed.' }
   if (run.state === 'failed') return { title: 'Can’t check it', tone: 'bad', text: run.error?.text ?? 'Something went wrong.' }
   if (run.applied?.undone) return { title: 'Put back', tone: 'plain', text: `${app} is back to how it was.` }
   if (run.applied) return { title: 'The fix is in', tone: 'good', text: `Fix ${run.applied.fix} is now in ${app}.${run.applied.by === 'auto' ? ' Two fixes agreed, so it went in on its own. You can undo it.' : ''}` }
   const d = run.decision
-  if (d?.kind === 'scan') return open ? { title: 'What we found', tone: 'bad', text: `${open} way${open === 1 ? '' : 's'} in. Ask for a fix, or paste your own and check it.` } : { title: 'Nothing got in', tone: 'good', text: 'None of the break-ins worked. That’s strong evidence, not proof.' }
-  if (d?.kind === 'apply') return { title: 'Found a safe fix', tone: 'good', text: `Two fixes closed all ${open} and agreed. Fix ${d.pick} changes the least.` }
-  if (d?.kind === 'ask') return { title: 'You decide', tone: 'ask', text: 'One fix closed everything, but only one, so read the change before you trust it.' }
+  if (d?.kind === 'scan') return open ? { title: 'What we found', tone: 'bad', text: `${open} way${open === 1 ? '' : 's'} in. Ask for a fix, or paste your own and check it.${missed}` }
+    : missed ? { title: 'Not all tried', tone: 'ask', text: `Nothing got in, but${missed} Check the map.` } : { title: 'Nothing got in', tone: 'good', text: 'None of the break-ins worked. That’s strong evidence, not proof.' }
+  if (d?.kind === 'apply') return { title: 'Found a safe fix', tone: 'good', text: `Two fixes closed all ${open} and agreed. Fix ${d.pick} changes the least.${missed}` }
+  if (d?.kind === 'ask') return { title: 'You decide', tone: 'ask', text: `One fix closed everything, but only one, so read the change before you trust it.${missed}` }
   return { title: 'No fix held', tone: 'bad', text: `Nothing closed every way in. ${app} is as it was.` }
 }
 
@@ -36,18 +38,20 @@ function FindingRow({ f }: { f: Finding }) {
 }
 
 function Findings({ findings }: { findings: Finding[] }) {
-  const open = findings.filter(f => f.state === 'open'), safe = findings.filter(f => f.state === 'safe')
+  const open = findings.filter(f => f.state === 'open'), safe = findings.filter(f => f.state === 'safe'), skipped = findings.filter(f => f.state === 'skipped')
   return <section className="fixes">
     {open.length > 0 && <><h2><ShieldAlert aria-hidden="true" /> {open.length} got in</h2>
       <ul className="grid">{open.map(f => <FindingRow key={f.id} f={f} />)}</ul></>}
     {safe.length > 0 && <><h2><ShieldCheck aria-hidden="true" /> {safe.length} held</h2>
       <ul className="grid">{safe.map(f => <FindingRow key={f.id} f={f} />)}</ul></>}
+    {skipped.length > 0 && <><h2>{skipped.length} not tried</h2>
+      <ul className="grid">{skipped.map(f => <FindingRow key={f.id} f={f} />)}</ul></>}
   </section>
 }
 
 function label(f: WebFix) {
   if (f.state !== 'done') return { waiting: 'Waiting', asking: 'Asking Claude', testing: 'Testing' }[f.state]
-  return { held: 'Held up', open: `${f.still.length} still open`, 'broke-more': 'Broke something', 'cant-run': 'Can’t run' }[f.result ?? 'cant-run']
+  return { held: 'Held up', open: `${f.still.length} not closed`, 'broke-more': 'Opened a new way in', 'broke-app': 'Broke the app', 'cant-run': 'Can’t run' }[f.result ?? 'cant-run']
 }
 const fixFrom = (f: WebFix) => ({ ai: 'from Claude', you: 'yours', example: 'example' })[f.source]
 
@@ -95,7 +99,7 @@ function AppView({ run, note, problem, stop, apply, undo, again }: { run: WebRun
 
     {run.fixes.length > 0 && <section className="fixes"><h2>{run.fixes.length === 1 ? 'The fix' : `All ${run.fixes.length} fixes`}</h2>
       <div className="grid">{run.fixes.map(f => <FixCard key={f.n} fix={f} best={f.n === (inApp ? run.applied!.fix : d?.pick)} />)}</div>
-      <p className="foot">A fix only holds when every way in is closed and nothing else breaks. Passing is strong evidence, not proof.</p></section>}
+      <p className="foot">A fix only holds when every way in is closed, no new one opens, and Ann can still use her own notes. Passing is strong evidence, not proof.</p></section>}
 
     {b && <Findings findings={b.findings} />}
     {b?.app_log && <details><summary>The app’s log</summary><pre tabIndex={0}>{b.app_log}</pre></details>}
@@ -208,7 +212,7 @@ export function AppMap({ name }: { name: string }) {
 }
 
 const outcome = (r: WebRow): [Tone, string] => r.state === 'working' ? ['plain', 'Checking now'] : r.state === 'failed' ? ['bad', 'Couldn’t check'] : r.state === 'stopped' ? ['plain', 'Stopped']
-  : r.applied ? ['good', 'Fix is in'] : r.decision === 'apply' ? ['good', 'Found a fix'] : r.decision === 'ask' ? ['ask', 'You decide'] : r.decision === 'none' ? ['bad', 'No fix held'] : r.open ? ['bad', `${r.open} got in`] : ['good', 'Nothing got in']
+  : r.applied ? ['good', 'Fix is in'] : r.decision === 'apply' ? ['good', 'Found a fix'] : r.decision === 'ask' ? ['ask', 'You decide'] : r.decision === 'none' ? ['bad', 'No fix held'] : r.open ? ['bad', `${r.open} got in`] : r.skipped ? ['ask', 'Not all tried'] : ['good', 'Nothing got in']
 const when = (iso: string) => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Recorded'
 
 export function AppHistory() {

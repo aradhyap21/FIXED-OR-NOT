@@ -26,6 +26,7 @@ It drives a real app and proves each hole by going through it. Covered today:
 | Secret in the code | A key is found by reading the files, and leaks in an answer |
 | Make yourself an admin at sign-up | An extra `role` field is accepted |
 | Database trick through a login | A made-up login string signs in |
+| A sign-in that can be guessed | Ben changes his own sign-in a little and becomes Ann |
 | Any website trusted | A fake site reads signed-in answers |
 
 Still to add, in the order the holes hurt most: broken links in a chain of requests, file uploads that run, too much power given to an AI step, and the rest of the list in [CONSTRAINTS.md](CONSTRAINTS.md). Each needs a safe way to show it inside the sealed box.

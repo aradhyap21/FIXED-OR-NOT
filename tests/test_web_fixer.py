@@ -108,3 +108,36 @@ def test_the_two_example_fixes_are_really_different():
     b = fixer.Baseline(sample_files(), {}, {})
     one, two = (x["changes"] for x in example_fixes())
     assert not fixer.same_fix(b, one, two)
+
+
+class Says:
+    """A box that answers with exactly these findings and these things Ann could do."""
+    def __init__(self, works=(), **findings): self.works, self.findings, self.maps = works, findings, []
+    def run(self, files, app_map, seed=None):
+        self.maps.append(app_map)
+        return {"ok": True, "error": None, "findings": [f(i.replace("_", "-"), s) for i, s in self.findings.items()],
+                "works": [{"id": i, "title": f"do {i}", "ok": ok} for i, ok in self.works]}
+
+
+def outcome(before, after):
+    return fixer.try_fix(fixer.baseline({"app.py": b"a"}, MAP, before), {"app.py": "b"}, after)
+
+
+@pytest.mark.parametrize("before, after, result", [
+    (Says(x="open"), Says(x="safe"), "held"),
+    (Says(x="open"), Says(x="skipped"), "open"),                               # not tried again is not closed
+    (Says(x="open"), Says(), "open"),                                          # nor is a break that went missing
+    (Says(x="open", y="safe"), Says(x="safe", y="skipped"), "broke-app"),      # something that answered before stopped answering
+    (Says([("read", True)], x="open"), Says([("read", False)], x="safe"), "broke-app"),
+    (Says(x="open"), Says([("delete", False)], x="safe"), "broke-app"),        # Ben had deleted it first, so Ann's try is new
+    (Says([("read", False)], x="open"), Says([("read", False)], x="safe"), "held"),  # it never worked, so the fix didn't break it
+    (Says(x="open", y="skipped"), Says(x="safe", y="skipped"), "held")])
+def test_only_a_break_that_was_tried_again_can_be_closed(before, after, result):
+    r = outcome(before, after)
+    assert r["result"] == result, r["detail"]
+
+
+def test_pages_seen_before_are_named_for_the_next_try():
+    box = Says(**{"admin_open:/staff": "safe", "admin_open:/gone": "skipped", "x": "open"})
+    outcome(box, box)
+    assert "proven" not in box.maps[0] and box.maps[1]["proven"] == ["/staff"]

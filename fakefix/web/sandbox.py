@@ -1,7 +1,7 @@
 """Runs a copy of the person's app in a sealed box and lets the two test users loose on it.
 
 The box has no internet, a read-only disk apart from scratch space, no extra powers, and a time
-and memory limit. The app and the checks run as a user with no rights. Nothing here can reach
+and memory limit. The app and the checks run as two different users with no rights. Nothing here can reach
 the person's files or the network. This is the only place an app under test is ever run.
 """
 import json, shutil, subprocess, tempfile, uuid
@@ -21,28 +21,29 @@ class WebSandboxError(Exception):
     """Safe to show to the person."""
 
 
-RUN_SH = r"""set -u
-PORT="__PORT__"
-HEALTH="__HEALTH__"
-cp -a /work/app /tmp/app 2>/dev/null || true
-cp /work/attack.py /tmp/attack.py
-cp /work/job.json /tmp/job.json
+# Root only starts things and keeps the result. The app runs as one user with no rights and the attacker as another,
+# so the app can't change the attacker, stop it, or write the result. Nothing from the map is put into this script.
+RUN_SH = r"""umask 022
+as() { u=$1; shift; setpriv --reuid=$u --regid=$u --clear-groups --no-new-privs -- "$@"; }
+export HOME=/tmp
+as 65534 cp -r /work/app /tmp/app
 cd /tmp/app
-PORT="$PORT" NOTES_DB=/tmp/app/.fixed-or-not.db timeout 120 __START__ >/out/app.log 2>&1 &
+PORT=$1 NOTES_DB=/tmp/app/.fixed-or-not.db as 65534 timeout 300 sh /work/start.sh >/log/app.log 2>&1 </dev/null &
 app=$!
+cd /
 up=
 for i in $(seq 1 50); do
-  if python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1:'+'$PORT'+'$HEALTH',timeout=2)" 2>/dev/null; then up=1; break; fi
+  if as 65533 python3 -I -c "import json, urllib.request as u; j = json.load(open('/work/job.json')); u.urlopen(j['base_url'] + j['map'].get('health', '/'), timeout=2)" 2>/dev/null; then up=1; break; fi
   kill -0 $app 2>/dev/null || break
   sleep 0.4
 done
 if [ -n "$up" ]; then
-  timeout 120 python3 -I /tmp/attack.py /tmp/job.json >/out/result.json 2>/out/attack.err || \
+  as 65533 timeout 120 python3 -I /work/attack.py /work/job.json >/out/result.json 2>/dev/null </dev/null || \
     printf '%s' '{"ok":false,"error":"The checks could not finish.","findings":[]}' >/out/result.json
 else
   printf '%s' '{"ok":false,"error":"The app did not start in time. Check its start command and the log below.","findings":[]}' >/out/result.json
 fi
-kill $app 2>/dev/null || true
+kill $app 2>/dev/null
 cat /out/result.json
 """
 
@@ -91,12 +92,11 @@ class WebSandbox:
             shutil.copy(ATTACK, d / "seal" / "attack.py")
             job = {"base_url": f"http://127.0.0.1:{port}", "map": app_map, "seed": seed or uuid.uuid4().hex}
             (d / "seal" / "job.json").write_text(json.dumps(job), encoding="utf-8")
-            run_sh = (RUN_SH.replace("__PORT__", str(port))
-                      .replace("__HEALTH__", app_map.get("health", "/")).replace("__START__", start))
-            (d / "seal" / "run.sh").write_text(run_sh, newline="\n")
+            (d / "seal" / "start.sh").write_text(start + "\n", encoding="utf-8", newline="\n")
+            (d / "seal" / "run.sh").write_text(RUN_SH, newline="\n")
             for p in [d / "seal", *(d / "seal").rglob("*")]: p.chmod(0o755 if p.is_dir() else 0o644)
             d.chmod(0o711)
-            out, log = self._launch(d)
+            out, log = self._launch(d, port)
         finally:
             shutil.rmtree(d, ignore_errors=True)
         try:
@@ -106,14 +106,14 @@ class WebSandbox:
         result["app_log"] = log[-4000:]
         return result
 
-    def _launch(self, d):
+    def _launch(self, d, port):
         self.current = name = "ffweb-" + uuid.uuid4().hex[:12]
         cmd = ["docker", "run", "--rm", "--name", name, "--network", "none", "--ipc", "none", "--read-only",
-               "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "256",
-               "--memory", "1g", "--memory-swap", "1g", "--cpus", "2", "--user", "65534:65534",
-               "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=256m,mode=777",
-               "--tmpfs", "/out:rw,nosuid,nodev,size=16m,mode=777",
-               "-v", f"{d / 'seal'}:/work:ro", "-w", "/work", self.image, "sh", "/work/run.sh"]
+               "--cap-drop", "ALL", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "KILL", "--security-opt", "no-new-privileges", "--pids-limit", "256",
+               "--memory", "1g", "--memory-swap", "1g", "--cpus", "2", "--user", "0:0",
+               "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=256m,mode=1777",
+               "--tmpfs", "/out:rw,noexec,nosuid,nodev,size=4m,mode=700", "--tmpfs", "/log:rw,noexec,nosuid,nodev,size=16m,mode=700",
+               "-v", f"{d / 'seal'}:/work:ro", "-w", "/work", self.image, "sh", "/work/run.sh", str(port)]
         try:
             p = subprocess.run(cmd, capture_output=True, timeout=360)
         except FileNotFoundError: raise WebSandboxError("Docker is not installed.") from None

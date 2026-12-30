@@ -24,8 +24,10 @@ export type Status = { docker: 'ready' | 'off' | 'missing' | 'no-image'; ai: boo
 
 // The web-app security check
 export type FindingState = 'open' | 'safe' | 'skipped' | 'error'
+/** Said wherever a result could be read as "all good" although some break-ins couldn't be tried. */
+export const untried = (n: number) => n ? ` ${n} break-in${n === 1 ? '' : 's'} couldn’t be tried, so this says nothing about ${n === 1 ? 'it' : 'them'}.` : ''
 export type Finding = { id: string; title: string; kind: string; severity: string; state: FindingState; detail: string; request: string; response: string }
-export type WebResult = 'held' | 'open' | 'broke-more' | 'cant-run'
+export type WebResult = 'held' | 'open' | 'broke-more' | 'broke-app' | 'cant-run'
 export type WebFix = {
   n: number; source: 'ai' | 'you' | 'example'; state: 'waiting' | 'asking' | 'testing' | 'done'; result: WebResult | null
   detail: string; closed: string[]; still: string[]; opened: string[]; findings?: Finding[]; diff: string[]; size: number; files: string[]; changes: Record<string, string>
@@ -37,7 +39,7 @@ export type WebRun = {
   error: { field: string; text: string } | null; app: string | null; example: boolean; model: string | null; auto: boolean
   baseline: Baseline | null; fixes: WebFix[]; decision: WebDecision | null; applied: { fix: number; by: 'you' | 'auto'; at: string; undone: boolean } | null
 }
-export type WebRow = { id: string; app: string | null; created: string; state: WebRun['state']; open: number; held: number; decision: WebDecision['kind'] | null; applied: boolean }
+export type WebRow = { id: string; app: string | null; created: string; state: WebRun['state']; open: number; skipped?: number; held: number; decision: WebDecision['kind'] | null; applied: boolean }
 export type AppRow = { name: string; mapped: boolean; runtime: string }
 export type NewWeb = { app: string | null; source: 'scan' | 'ai' | 'you' | 'example'; fix?: string; ai?: number; auto?: boolean }
 export type NewRun = { kind: 'find' | 'check'; file: string | null; code: string; crash: string; works: string | null; fix?: string; ai?: number; practice?: DemoName; auto?: boolean; after?: string }

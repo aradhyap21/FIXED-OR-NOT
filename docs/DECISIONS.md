@@ -26,6 +26,9 @@
 | The app and the attacker run in one box with no internet | Every try stays on `127.0.0.1` inside the box, so nothing can reach out and installing packages can't phone home | Only apps that need no network to start can be checked |
 | Each fix gets its own fresh copy, then every attack runs again | A fix that closes one hole can open another, so we re-run all of them and watch what the first crash did to the rest | Slower than testing once |
 | Put a fix in only when two different fixes agree, else ask | One fix could be wrong in a way we can't see; two that agree are strong evidence. If only one holds, a person reads it | Needs at least two fixes to act on its own. Fixes that differ only in comments or layout count as one. For apps, "agree" means both closed every hole: their other answers aren't compared yet |
+| Being kept out only counts where Ann gets in | A closed door proves nothing if it is closed to everyone, or if the address is wrong. Ann tries her own account first, and a break-in we couldn't try is shown as "not tried", never as safe | Some checks now say "not tried" where they used to look finished |
+| A fix that stops Ann from using her own notes doesn't hold | Locking everyone out closes every hole and ruins the app | We only check signing in and one kind of note, not the rest of the app |
+| The app and the attacker are different users in the box | An app could otherwise replace the attack or write its own result | The box starts with the three rights it needs to switch users, and the app gets none of them |
 | Claude writes the fixes now, with a switch to change later | Claude is set up and strong at this; the one place a model is named is behind a switch, so moving to another is a setting, not a rewrite | One provider's quirks to handle first |
 | The model only ever returns text; our attacks judge it | A model could be talked into a bad fix, so its answer never decides or reaches a tool | The model can't be trusted to grade itself, which is the point |
 | An app's map lives in a small `fixed-or-not.json` in its folder | It's read once and checked, and the person can write it by hand or paste a prompt into their own tool | One file to add per app |
@@ -54,6 +57,6 @@
 | Decision | Why | Cost |
 | --- | --- | --- |
 | The web-app check gets its own frontend in `site/`, apart from the practice game | People who want to check an app shouldn't have to walk through a game about C programs | Two pages to build and test |
-| Every break-in is a door | Open or shut can be seen without knowing any security words, and the same ten doors can be compared before and after a fix | A long list of break-ins needs several rows of doors |
+| Every break-in is a door | Open or shut can be seen without knowing any security words, and the same eleven doors can be compared before and after a fix | A long list of break-ins needs several rows of doors |
 | It shares `api.ts` and the recording with `web/` | One description of the server, so the two can't drift apart | A change there must pass both sets of tests |
 | `start --site` serves it at the same address | No new address for the server, and the same sign-in and rules | One page at a time |

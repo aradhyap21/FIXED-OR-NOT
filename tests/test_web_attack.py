@@ -92,3 +92,55 @@ def test_a_patched_app_flips_the_finding_to_safe(tmp_path):
     finally:
         p.kill()
     assert s["idor-read"] == "safe" and s["read-noauth"] == "safe"
+
+
+def found(result, id): return next(f for f in result["findings"] if f["id"].split(":")[0] == id)
+
+
+def attack_map(base, **changes): return Run({"base_url": base, "map": json.loads(json.dumps(APP_MAP)) | changes}).run()
+
+
+def test_a_wrong_address_in_the_map_is_not_tried_rather_than_safe(vulnerable):
+    note = json.loads(json.dumps(APP_MAP["resources"][0]))
+    note["read"]["path"] = note["delete"]["path"] = "/note/{id}"
+    r = attack_map(vulnerable, resources=[note], admin=[{"path": "/staff"}], login={"path": "/signin"})
+    s = states(r)
+    assert [s[i] for i in ("idor-read", "read-noauth", "idor-delete", "admin-open", "secret-in-reply", "sqli-login")] == ["skipped"] * 6
+    assert {w["id"]: w["ok"] for w in r["works"]} == {"own-login": False, "own-read": False, "own-list": True}
+
+
+def test_no_way_to_look_at_a_note_means_deleting_was_not_tried(vulnerable):
+    note = {k: v for k, v in APP_MAP["resources"][0].items() if k != "read"}
+    assert states(attack_map(vulnerable, resources=[note]))["idor-delete"] == "skipped"
+
+
+def test_a_page_that_was_there_before_may_answer_not_found(vulnerable):
+    pages = [{"path": "/staff"}]
+    assert states(attack_map(vulnerable, admin=pages, proven=["/staff"]))["admin-open"] == "safe"
+
+
+def test_counting_sign_ins_are_guessed(vulnerable):
+    f = found(attack(vulnerable), "token-guess")
+    assert f["state"] == "open" and "tok-1 instead of tok-2" in f["request"]
+
+
+@pytest.mark.parametrize("name", ["fixed.py", "fixed_in_the_database.py"])
+def test_the_example_fixes_close_everything_and_ann_can_still_work(name, tmp_path):
+    p, base = serve((SAMPLE / "fixes" / name).read_text(), tmp_path)
+    try: r = attack_map(base, proven=["/admin/users"])
+    finally: p.kill()
+    assert set(states(r).values()) == {"safe"}, states(r)
+    assert [w["id"] for w in r["works"]] == ["own-login", "own-read", "own-list", "own-delete"] and all(w["ok"] for w in r["works"])
+
+
+@pytest.mark.parametrize("token, name, want", [("tok-2", "ben", "tok-1"), ("u010", "ben", "u009"), ("s.ben.x", "ben", "s.ann.x"), ("abc", "ben", "ann")])
+def test_what_ben_guesses(token, name, want):
+    from fakefix.web.attack import guesses
+    out = guesses({"token": token, "username": name}, "ann")
+    assert want in out and token not in out and len(out) <= 15
+
+
+@pytest.mark.parametrize("status, real", [(0, False), (500, False), (429, False), (401, True), (404, True), (200, True)])
+def test_only_a_real_answer_counts(status, real):
+    from fakefix.web.attack import Resp, answered
+    assert answered(Resp(status, {}, b"")) is real

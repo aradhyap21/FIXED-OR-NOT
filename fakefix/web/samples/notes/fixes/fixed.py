@@ -1,6 +1,6 @@
 """The sample notes API with the holes closed. Fixed or Not uses this as a worked example of a
 fix that holds up: every break the checker found now reads as safe, and the app still works."""
-import json, sqlite3, os
+import json, secrets, sqlite3, os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 API_SECRET = os.environ.get("API_SECRET", "")  # the key is a setting now, not written in the code
@@ -12,9 +12,17 @@ CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEX
 """)
 
 
+signed_in = {}  # random sign-in -> user id. A restart signs everyone out
+
+
+def sign_in(user):
+    token = secrets.token_urlsafe(32)  # can't be guessed from anyone else's
+    signed_in[token] = user
+    return token
+
+
 def user_for(token):
-    if not token or not token.startswith("tok-"): return None
-    row = db.execute("SELECT id, username, role FROM users WHERE id=?", (token[4:],)).fetchone()
+    row = db.execute("SELECT id, username, role FROM users WHERE id=?", (signed_in.get(token),)).fetchone()
     return row and {"id": row[0], "username": row[1], "role": row[2]}
 
 
@@ -43,12 +51,12 @@ class H(BaseHTTPRequestHandler):
                                  (body.get("username"), body.get("password"), "user"))  # the role is never taken from the request
                 db.commit()
             except sqlite3.IntegrityError: return self.reply(409, {"error": "taken"})
-            return self.reply(200, {"token": f"tok-{cur.lastrowid}", "id": cur.lastrowid, "role": "user"})
+            return self.reply(200, {"token": sign_in(cur.lastrowid), "id": cur.lastrowid, "role": "user"})
         if self.path == "/login":
             row = db.execute("SELECT id FROM users WHERE username=? AND password=?",  # the values go in safely
                              (body.get("username", ""), body.get("password", ""))).fetchone()
             if not row: return self.reply(401, {"error": "bad login"})
-            return self.reply(200, {"token": f"tok-{row[0]}"})
+            return self.reply(200, {"token": sign_in(row[0])})
         if self.path == "/notes":
             me = user_for(self.token())
             if not me: return self.reply(401, {"error": "sign in"})
