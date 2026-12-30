@@ -2,7 +2,8 @@
 
 A fix is a set of whole files to put in place of the ones there now. It is run on a fresh copy
 of the app, and all the same breaks are tried again. A fix only counts when every break it was
-meant to close reads as safe, nothing that was safe before has opened, and the app still runs.
+meant to close was tried again and reads as safe, nothing that was safe before has opened, and Ann can still
+use her own account. A break that could not be tried again never counts as closed.
 """
 import ast, difflib, re
 from dataclasses import dataclass, field
@@ -31,7 +32,8 @@ def static_findings(files):
         if Path(rel).suffix.lower() not in TEXT_EXT: continue
         text = as_text(files[rel])
         if text and (find_secrets(text) or hardcoded_secret(text)): hits.append(rel)
-    if not hits: return []
+    if not hits:
+        return [finding("keys-in-code", "A key is sitting in the code", "secrets left where they can leak", "high", "safe", "No key was found in the files.", "a look through the files", "")]
     where = ", ".join(hits[:6]) + ("…" if len(hits) > 6 else "")
     return [finding("keys-in-code", "A key is sitting in the code", "secrets left where they can leak", "high",
                     "open", f"Found in: {where}. Move it to a setting the code reads at start, and change the key.",
@@ -45,6 +47,12 @@ def check(files, app_map, sandbox, seed=None):
     if res.get("ok"):
         res["findings"] = list(res["findings"]) + static_findings(files)
     return res
+
+
+def broken_for_ann(before, after):
+    """What Ann can't do in her own account with a fix in, unless she couldn't before either."""
+    could = {w["id"]: w["ok"] for w in before}  # her own delete is missing here if Ben had already deleted the note
+    return [w["title"] for w in after if not w["ok"] and could.get(w["id"], True)]
 
 
 def states(findings): return {f["id"]: f["state"] for f in findings}
@@ -62,6 +70,9 @@ class Baseline:
 
     @property
     def open_ids(self): return [f["id"] for f in self.findings if f["state"] == "open"]
+
+    @property
+    def works(self): return self.result.get("works", [])
 
     @property
     def before(self): return states(self.findings)
@@ -141,7 +152,7 @@ def diff_of(old_files, new_files):
 
 
 def try_fix(base, changes, sandbox, seed=None):
-    """One fix on its own copy. result: held, open, broke-more or cant-run."""
+    """One fix on its own copy. result: held, open, broke-more, broke-app or cant-run."""
     out = {"changes": {k: (v if isinstance(v, str) else v.decode("utf-8", "replace")) for k, v in changes.items()},
            "diff": [], "result": "cant-run", "detail": "", "closed": [], "still": [], "opened": [], "size": 0, "findings": []}
     try:
@@ -151,19 +162,25 @@ def try_fix(base, changes, sandbox, seed=None):
     if new_files == base.files: return out | {"detail": "The fix changed nothing."}
     out["diff"] = diff_of(base.files, new_files)
     out["size"] = change_size(base.files, new_files)
-    res = check(new_files, base.app_map, sandbox, seed)
+    proven = [i.removeprefix("admin-open:") for i, st in base.before.items() if i.startswith("admin-open:") and st != "skipped"]
+    res = check(new_files, base.app_map | {"proven": proven}, sandbox, seed)
     out["findings"] = res.get("findings", [])
     if not res.get("ok"):
         return out | {"detail": res.get("error") or "The app no longer starts.", "result": "cant-run"}
     now, before = states(out["findings"]), base.before
-    # A hole that is gone from the new list counts as safe (a static find, like a key, just vanishes).
-    out["closed"] = [i for i in base.open_ids if now.get(i, "safe") == "safe"]
+    out["closed"] = [i for i in base.open_ids if now.get(i) == "safe"]  # missing or skipped is not closed
     out["still"] = [i for i in base.open_ids if i not in out["closed"]]
     out["opened"] = [i for i, st in now.items() if st == "open" and before.get(i, "safe") != "open"]
+    untried = [i for i, st in before.items() if st in ("open", "safe") and now.get(i) not in ("open", "safe")]
+    if lost := broken_for_ann(base.works, res.get("works", [])):
+        return out | {"result": "broke-app", "detail": f"It broke the app: Ann can’t {' or '.join(lost)} any more."}
     if out["opened"]:
         return out | {"result": "broke-more", "detail": f"It closed some holes but opened {len(out['opened'])} that were safe before."}
     if out["still"]:
-        return out | {"result": "open", "detail": f"{len(out['still'])} of {len(base.open_ids)} still open after the fix."}
+        left = [i for i in out["still"] if i in untried]
+        return out | {"result": "open", "detail": f"{len(out['still'])} of {len(base.open_ids)} not closed." + (f" {len(left)} of those couldn’t be tried again." if left else "")}
+    if untried:
+        return out | {"result": "broke-app", "detail": f"{len(untried)} break-in{'s' if len(untried) != 1 else ''} couldn’t be tried again, so the app doesn’t answer as it did before."}
     return out | {"result": "held", "detail": f"All {len(base.open_ids)} holes it was meant to close now read as safe."}
 
 

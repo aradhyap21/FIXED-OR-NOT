@@ -1,5 +1,5 @@
 """The sample notes API, fixed another way: the database only ever hands over rows the person may see."""
-import hmac, json, sqlite3, os
+import hashlib, hmac, json, secrets, sqlite3, os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 API_SECRET = os.environ.get("API_SECRET")
@@ -9,12 +9,22 @@ db = sqlite3.connect(DB, check_same_thread=False)
 db.executescript("""
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT NOT NULL DEFAULT 'user');
 CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEXT);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user INTEGER NOT NULL);
 """)
 
 
+def scramble(token): return hashlib.sha256(token.encode()).hexdigest()  # a leaked database doesn't leak sign-ins
+
+
+def sign_in(user):
+    token = secrets.token_hex(32)
+    db.execute("INSERT INTO sessions(token,user) VALUES(?,?)", (scramble(token), user))
+    db.commit()
+    return token
+
+
 def user_for(token):
-    if not token or not token.startswith("tok-"): return None
-    row = db.execute("SELECT id, username, role FROM users WHERE id=?", (token[4:],)).fetchone()
+    row = db.execute("SELECT id, username, role FROM users WHERE id=(SELECT user FROM sessions WHERE token=?)", (scramble(token),)).fetchone()
     return row and {"id": row[0], "username": row[1], "role": row[2]}
 
 
@@ -46,12 +56,12 @@ class H(BaseHTTPRequestHandler):
                                  (body.get("username"), body.get("password")))
                 db.commit()
             except sqlite3.IntegrityError: return self.reply(409, {"error": "taken"}, origin)
-            return self.reply(200, {"token": f"tok-{cur.lastrowid}", "id": cur.lastrowid, "role": "user"}, origin)
+            return self.reply(200, {"token": sign_in(cur.lastrowid), "id": cur.lastrowid, "role": "user"}, origin)
         if self.path == "/login":
             row = db.execute("SELECT id, password FROM users WHERE username=?", (str(body.get("username", "")),)).fetchone()
             if row and not hmac.compare_digest(str(row[1]).encode(), str(body.get("password", "")).encode()): row = None
             if not row: return self.reply(401, {"error": "bad login"}, origin)
-            return self.reply(200, {"token": f"tok-{row[0]}"}, origin)
+            return self.reply(200, {"token": sign_in(row[0])}, origin)
         if self.path == "/notes":
             me = user_for(self.token())
             if not me: return self.reply(401, {"error": "sign in"}, origin)

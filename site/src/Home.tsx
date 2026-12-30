@@ -88,7 +88,7 @@ function Changes() {
 function Endings() {
   const [i, set] = useState(2), e = ENDINGS[i]
   return <section className="endings"><div className="wrap split">
-    <div><h2>Who decides?</h2><p>A fix holds up when every door is shut and no new one opens.</p>
+    <div><h2>Who decides?</h2><p>A fix holds up when every door is shut, no new one opens, and Ann can still use her own notes.</p>
       <h3>How many held up?</h3><Switch label="How many held up?" value={i} set={set} options={ENDINGS.map((x, k) => [k, x.held])} /></div>
     <div className="ending"><span className="pair"><Door open={i < 1} /><Door open={i < 2} /></span>
       <div role="status"><p className="large"><strong>{e.title}</strong></p><p>{e.text}</p>{i === 2 && <p>A new comment or tidier code doesn’t count as a second fix. In the recording, one fix checks who is asking, and the other lets the database hand over only what that person may see.</p>}</div></div>

@@ -31,19 +31,19 @@ export function Hall({ run, fixes, start = 0 }: { run: WebRun; fixes: WebFix[]; 
   const [n, setN] = useState(start)
   const [id, setId] = useState('')
   const fix = fixes.find(f => f.n === n) ?? null
-  const all = doors(run, fix), door = all.find(d => d.id === id) ?? all[0], open = openCount(all)
+  const all = doors(run, fix), door = all.find(d => d.id === id) ?? all[0], open = openCount(all), missed = all.filter(d => d.state !== 'open' && d.state !== 'safe').length
   if (!door) return null
   const after = fix && door.after
   return <div className="hall">
     <div className="wall"><div className="wrap">
       <div className="bar">
-        <p className="count" role="status">{open} of {all.length} doors opened</p>
+        <p className="count" role="status">{open} of {all.length} doors opened{missed > 0 && `, ${missed} not tried`}</p>
         {fixes.length > 0 && <Switch label="Show the doors" value={n} set={setN} options={[[0, 'Before'], ...fixes.map(f => [f.n, fixes.length > 1 ? `After fix ${f.n}` : 'After the fix'] as [number, string])]} />}
       </div>
       <ul className="row">{all.map((d, i) => <li key={d.id} style={{ '--i': i } as React.CSSProperties}>
         <button type="button" aria-pressed={d.id === door.id} onClick={() => setId(d.id)}>
           <Door open={d.state === 'open'} /><span className="floor" data-open={d.state === 'open'} aria-hidden="true"><i /></span>
-          <span className="name">{d.title}</span><span className="sr">{says(d.state)}</span>
+          <span className="name">{d.title.replace(/(\w)\//g, '$1/\u200b')}</span><span className={d.state === 'open' || d.state === 'safe' ? 'sr' : 'untried'}>{says(d.state)}</span>
         </button></li>)}</ul>
     </div></div>
     <div className="wrap tried">

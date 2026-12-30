@@ -131,6 +131,7 @@ def record_web_demo():
     text = json.dumps({"notes": run | {"id": "notes", "created": ""}}, indent=1)
     text = re.sub(r"pw-[0-9a-f]{16}\b", "(hidden)", text)  # a password reads as hidden, never a value
     text = re.sub(r"-[0-9a-f]{16}\b", "-demo", text)  # other markers read plainly, not random-looking
+    text = re.sub(r'(token\\+": \\+")[\w-]{24,}', r"\1(random)", text)  # nor does a sign-in
     WEB_DEMO_DATA.parent.mkdir(parents=True, exist_ok=True)
     WEB_DEMO_DATA.write_text(text, encoding="utf-8")
     print("web demo:", run["decision"]["kind"])

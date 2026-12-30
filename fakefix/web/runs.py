@@ -87,7 +87,7 @@ class WebRuns:
         for r in rows:
             b = r.get("baseline") or {}
             out.append({"id": r["id"], "app": r["app"], "created": r["created"], "state": r["state"],
-                        "open": len(b.get("open") or []), "held": sum(f["result"] == "held" for f in r["fixes"]),
+                        "open": len(b.get("open") or []), "skipped": sum(f["state"] == "skipped" for f in b.get("findings") or []), "held": sum(f["result"] == "held" for f in r["fixes"]),
                         "decision": (r["decision"] or {}).get("kind"),
                         "applied": bool(r["applied"] and not r["applied"]["undone"])})
         return out

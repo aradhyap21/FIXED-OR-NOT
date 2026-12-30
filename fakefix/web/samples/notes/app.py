@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, owner INTEGER, text TEX
 
 
 def user_for(token):
-    if not token or not token.startswith("tok-"): return None
+    if not token or not token.startswith("tok-"): return None  # tok-1, tok-2: anyone can count
     row = db.execute("SELECT id, username, role FROM users WHERE id=?", (token[4:],)).fetchone()
     return row and {"id": row[0], "username": row[1], "role": row[2]}
 
